@@ -1,0 +1,785 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum SimulationMode {
+  REWRITE_PAST
+  SIMULATE_FUTURE
+  NEW_LIFE
+  PARALLEL_UNIVERSE
+}
+
+enum SettlementType {
+  VILLAGE
+  TOWN
+  CITY
+}
+
+enum UniverseStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PendingEffectStatus {
+  PENDING
+  TRIGGERED
+  EXPIRED
+}
+
+enum RelationshipRole {
+  FAMILY
+  FRIEND
+  MENTOR
+  PARTNER
+  COLLEAGUE
+  COMMUNITY
+}
+
+enum RelationshipStatus {
+  ACTIVE
+  DISTANT
+  ESTRANGED
+  PASSED
+}
+
+enum JournalCategory {
+  DAILY
+  CHILDHOOD
+  DECISION
+  REFLECTION
+  MILESTONE
+  DREAM
+  LESSON
+}
+
+enum StorageProvider {
+  LOCAL
+  S3
+}
+
+enum MediaSourceType {
+  USER_UPLOAD
+  GENERATED_ART
+}
+
+enum ModerationStatus {
+  VISIBLE
+  HIDDEN
+  REMOVED
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  ACTIONED
+  DISMISSED
+}
+
+enum AiCallStatus {
+  SUCCESS
+  FALLBACK
+  ERROR
+}
+
+model User {
+  id               String     @id @default(cuid())
+  email            String     @unique
+  emailVerifiedAt  DateTime?
+  passwordHash     String?
+  name             String
+  role             UserRole   @default(USER)
+  status           UserStatus @default(ACTIVE)
+  locale           String     @default("en")
+  theme            String     @default("midnight")
+  aiConsentGranted Boolean    @default(false)
+  aiConsentAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  accounts                Account[]
+  sessions                Session[]
+  passwordResetTokens     PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  characters              CharacterProfile[]
+  universes               Universe[]
+  journals                Journal[]
+  mediaAssets             MediaAsset[]
+  recaps                  Recap[]
+  publicShares            PublicShare[]
+  challenges              Challenge[]
+  contentReports          ContentReport[]          @relation("ReporterReports")
+  resolvedReports         ContentReport[]          @relation("ResolverReports")
+  aiUsages                AiUsage[]
+  auditLogs               AuditLog[]
+  updatedFeatureFlags     FeatureFlag[]
+  eventVersions           EventVersion[]
+  migratedGuestSessions   GuestSession[]           @relation("MigratedGuestUser")
+
+  @@index([role, status])
+  @@map("users")
+}
+
+model Account {
+  id                String    @id @default(cuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  accessToken       String?
+  refreshToken      String?
+  expiresAt         DateTime?
+  createdAt         DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model GuestSession {
+  id               String    @id @default(cuid())
+  tokenHash        String    @unique
+  locale           String    @default("en")
+  theme            String    @default("midnight")
+  expiresAt        DateTime
+  migratedToUserId String?
+  migratedAt       DateTime?
+  ipHash           String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  migratedToUser User?              @relation("MigratedGuestUser", fields: [migratedToUserId], references: [id], onDelete: SetNull)
+  characters     CharacterProfile[]
+  universes      Universe[]
+  mediaAssets    MediaAsset[]
+  recaps         Recap[]
+  publicShares   PublicShare[]
+  challenges     Challenge[]
+  aiUsages       AiUsage[]
+
+  @@index([expiresAt])
+  @@index([migratedToUserId])
+  @@map("guest_sessions")
+}
+
+model CharacterProfile {
+  id                   String         @id @default(cuid())
+  userId               String?
+  guestSessionId       String?
+  name                 String
+  isAnonymous          Boolean        @default(false)
+  mode                 SimulationMode @default(NEW_LIFE)
+  presetKey            String?
+  birthYear            Int
+  startingAge          Int
+  gender               String?
+  country              String         @default("Bangladesh")
+  division             String?
+  district             String?
+  settlementType       SettlementType @default(TOWN)
+  familyBackground     String?
+  financialResources   String         @default("moderate")
+  educationBackground  String?
+  interests            Json           @default("[]")
+  dreams               Json           @default("[]")
+  familySupport        String         @default("supportive")
+  responsibilities     String         @default("balanced")
+  lifestylePreferences Json           @default("{}")
+  realLifeBaseline     Json?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  universes    Universe[]
+  journals     Journal[]
+
+  @@index([userId])
+  @@index([guestSessionId])
+  @@map("character_profiles")
+}
+
+model Universe {
+  id                   String         @id @default(cuid())
+  characterId          String
+  userId               String?
+  guestSessionId       String?
+  parentUniverseId     String?
+  branchFromNodeId     String?
+  name                 String
+  description          String?
+  color                String         @default("#8B5CF6")
+  isOriginal           Boolean        @default(true)
+  isRealLife           Boolean        @default(false)
+  seed                 String
+  currentAge           Int
+  currentYear          Int
+  currentChapter       Int            @default(1)
+  currentLocation      String         @default("Dhaka, Bangladesh")
+  status               UniverseStatus @default(ACTIVE)
+  rulesVersion         String         @default("1.0.0")
+  archetypeKey         String?
+  customArchetypeTitle String?
+  hideArchetype        Boolean        @default(false)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  character               CharacterProfile         @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  user                    User?                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestSession            GuestSession?            @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  parentUniverse          Universe?                @relation("UniverseBranching", fields: [parentUniverseId], references: [id], onDelete: SetNull)
+  childUniverses          Universe[]               @relation("UniverseBranching")
+  timelineNodes           TimelineNode[]
+  lifeState               LifeState?
+  decisions               Decision[]
+  pendingEffects          PendingEffect[]
+  relationships           Relationship[]
+  milestones              Milestone[]
+  mediaAssets             MediaAsset[]
+  simulationSetting       SimulationSetting?
+  recaps                  Recap[]
+  challengeParticipations ChallengeParticipation[]
+
+  @@index([userId])
+  @@index([guestSessionId])
+  @@index([characterId])
+  @@index([parentUniverseId])
+  @@map("universes")
+}
+
+model TimelineNode {
+  id                String   @id @default(cuid())
+  universeId        String
+  parentNodeId      String?
+  sequenceIndex     Int
+  age               Int
+  year              Int
+  chapter           Int
+  eventId           String?
+  eventVersion      Int?
+  eventTitleEn      String
+  eventTitleBn      String
+  narrativeEn       String
+  narrativeBn       String
+  choiceId          String?
+  choiceLabelEn     String?
+  choiceLabelBn     String?
+  outcomeEn         String?
+  outcomeBn         String?
+  location          String
+  illustrationKey   String?
+  isTurningPoint    Boolean  @default(false)
+  isSavePoint       Boolean  @default(false)
+  savePointLabel    String?
+  stateSnapshot     Json
+  effectsApplied    Json     @default("{}")
+  butterflyReasonEn String?
+  butterflyReasonBn String?
+  idempotencyKey    String?
+  createdAt         DateTime @default(now())
+
+  universe       Universe        @relation(fields: [universeId], references: [id], onDelete: Cascade)
+  parentNode     TimelineNode?   @relation("TimelineParent", fields: [parentNodeId], references: [id], onDelete: SetNull)
+  childNodes     TimelineNode[]  @relation("TimelineParent")
+  decisions      Decision[]
+  milestones     Milestone[]
+  pendingEffects PendingEffect[]
+
+  @@unique([universeId, idempotencyKey])
+  @@index([universeId, sequenceIndex])
+  @@index([parentNodeId])
+  @@map("timeline_nodes")
+}
+
+model LifeState {
+  id                     String   @id @default(cuid())
+  universeId             String   @unique
+  educationExperience    Int      @default(15)
+  technicalExperience    Int      @default(10)
+  creativeDevelopment    Int      @default(15)
+  careerExperience       Int      @default(5)
+  financialResources     Int      @default(35)
+  availableTime          Int      @default(75)
+  socialConnections      Int      @default(40)
+  familyResponsibilities Int      @default(25)
+  personalFreedom        Int      @default(55)
+  personalSatisfaction   Int      @default(55)
+  monthlyIncomeBdt       Int      @default(0)
+  monthlyExpenseBdt      Int      @default(0)
+  savingsBdt             Int      @default(0)
+  skills                 Json     @default("[]")
+  flags                  Json     @default("{}")
+  completedEventIds      Json     @default("[]")
+  chosenEventChoices     Json     @default("{}")
+  customAttributes       Json     @default("{}")
+  updatedAt              DateTime @updatedAt
+
+  universe Universe @relation(fields: [universeId], references: [id], onDelete: Cascade)
+
+  @@map("life_states")
+}
+
+model Decision {
+  id             String   @id @default(cuid())
+  universeId     String
+  timelineNodeId String
+  eventId        String
+  choiceId       String
+  age            Int
+  year           Int
+  chapter        Int
+  idempotencyKey String
+  createdAt      DateTime @default(now())
+
+  universe     Universe     @relation(fields: [universeId], references: [id], onDelete: Cascade)
+  timelineNode TimelineNode @relation(fields: [timelineNodeId], references: [id], onDelete: Cascade)
+
+  @@unique([universeId, idempotencyKey])
+  @@index([universeId, age])
+  @@map("decisions")
+}
+
+model EventDefinition {
+  id                    String      @id @default(cuid())
+  code                  String      @unique
+  chapter               Int
+  minAge                Int
+  maxAge                Int
+  periodStartYear       Int         @default(1960)
+  periodEndYear         Int         @default(2065)
+  category              String
+  emotionalTone         String
+  illustrationKey       String
+  titleEn               String
+  titleBn               String
+  descriptionEn         String
+  descriptionBn         String
+  locationConstraints   Json        @default("{}")
+  eligibilityConditions Json        @default("{}")
+  prerequisites         Json        @default("[]")
+  tags                  Json        @default("[]")
+  choices               Json
+  uncertaintyModel      Json?
+  status                EventStatus @default(PUBLISHED)
+  currentVersion        Int         @default(1)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  versions EventVersion[]
+
+  @@index([chapter, status])
+  @@index([minAge, maxAge, status])
+  @@index([category])
+  @@map("event_definitions")
+}
+
+model EventVersion {
+  id                String   @id @default(cuid())
+  eventDefinitionId String
+  version           Int
+  payload           Json
+  changeNote        String?
+  createdById       String?
+  createdAt         DateTime @default(now())
+
+  eventDefinition EventDefinition @relation(fields: [eventDefinitionId], references: [id], onDelete: Cascade)
+  createdBy       User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([eventDefinitionId, version])
+  @@map("event_versions")
+}
+
+model PendingEffect {
+  id             String              @id @default(cuid())
+  universeId     String
+  sourceNodeId   String?
+  triggerAge     Int
+  triggerChapter Int?
+  triggerTag     String?
+  effectType     String
+  payload        Json
+  reasonEn       String
+  reasonBn       String
+  status         PendingEffectStatus @default(PENDING)
+  triggeredAt    DateTime?
+  createdAt      DateTime            @default(now())
+
+  universe   Universe      @relation(fields: [universeId], references: [id], onDelete: Cascade)
+  sourceNode TimelineNode? @relation(fields: [sourceNodeId], references: [id], onDelete: SetNull)
+
+  @@index([universeId, status, triggerAge])
+  @@map("pending_effects")
+}
+
+model Relationship {
+  id         String             @id @default(cuid())
+  universeId String
+  name       String
+  role       RelationshipRole
+  closeness  Int                @default(60)
+  status     RelationshipStatus @default(ACTIVE)
+  metAtAge   Int                @default(0)
+  notesEn    String?
+  notesBn    String?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  universe Universe @relation(fields: [universeId], references: [id], onDelete: Cascade)
+
+  @@index([universeId])
+  @@map("relationships")
+}
+
+model Milestone {
+  id             String   @id @default(cuid())
+  universeId     String
+  timelineNodeId String?
+  age            Int
+  year           Int
+  chapter        Int
+  category       String
+  titleEn        String
+  titleBn        String
+  summaryEn      String
+  summaryBn      String
+  isFavorite     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  universe     Universe      @relation(fields: [universeId], references: [id], onDelete: Cascade)
+  timelineNode TimelineNode? @relation(fields: [timelineNodeId], references: [id], onDelete: SetNull)
+
+  @@index([universeId, age])
+  @@map("milestones")
+}
+
+model Journal {
+  id          String          @id @default(cuid())
+  userId      String
+  characterId String?
+  title       String
+  content     String
+  entryDate   DateTime        @default(now())
+  category    JournalCategory @default(DAILY)
+  tags        Json            @default("[]")
+  mood        String?
+  isPrivate   Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character   CharacterProfile? @relation(fields: [characterId], references: [id], onDelete: SetNull)
+  mediaAssets MediaAsset[]
+
+  @@index([userId, entryDate])
+  @@index([userId, category])
+  @@map("journals")
+}
+
+model MediaAsset {
+  id               String          @id @default(cuid())
+  userId           String?
+  guestSessionId   String?
+  universeId       String?
+  journalId        String?
+  storageKey       String          @unique
+  storageProvider  StorageProvider @default(LOCAL)
+  mimeType         String
+  sizeBytes        Int
+  originalFilename String
+  altText          String
+  sourceType       MediaSourceType @default(USER_UPLOAD)
+  museumSection    String?
+  createdAt        DateTime        @default(now())
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  universe     Universe?     @relation(fields: [universeId], references: [id], onDelete: SetNull)
+  journal      Journal?      @relation(fields: [journalId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([guestSessionId])
+  @@index([universeId])
+  @@map("media_assets")
+}
+
+model SimulationSetting {
+  id                    String   @id @default(cuid())
+  universeId            String   @unique
+  timeHorizonYears      Int?
+  careerFocus           String?
+  educationGoal         String?
+  relocateAbroad        Boolean  @default(false)
+  riskTolerance         String   @default("balanced")
+  monthlySavingsRatePct Int      @default(15)
+  parameters            Json     @default("{}")
+  updatedAt             DateTime @updatedAt
+
+  universe Universe @relation(fields: [universeId], references: [id], onDelete: Cascade)
+
+  @@map("simulation_settings")
+}
+
+model RecapTemplate {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  nameEn        String
+  nameBn        String
+  styleCategory String
+  descriptionEn String
+  descriptionBn String
+  config        Json
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+  @@map("recap_templates")
+}
+
+model Recap {
+  id                   String   @id @default(cuid())
+  universeId           String
+  userId               String?
+  guestSessionId       String?
+  templateSlug         String
+  headline             String
+  quote                String
+  archetypeTitle       String?
+  hideName             Boolean  @default(false)
+  anonymousMode        Boolean  @default(false)
+  hidePrivateDetails   Boolean  @default(true)
+  locale               String   @default("en")
+  themeStyle           String   @default("cinematic_dark")
+  selectedMilestoneIds Json     @default("[]")
+  customColors         Json?
+  portraitAssetId      String?
+  snapshotData         Json
+  futureLetterEn       String?
+  futureLetterBn       String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  universe     Universe      @relation(fields: [universeId], references: [id], onDelete: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  publicShares PublicShare[]
+
+  @@index([userId])
+  @@index([guestSessionId])
+  @@index([universeId])
+  @@map("recaps")
+}
+
+model PublicShare {
+  id               String           @id @default(cuid())
+  publicSlug       String           @unique
+  recapId          String
+  userId           String?
+  guestSessionId   String?
+  title            String
+  subtitle         String?
+  locale           String           @default("en")
+  category         String           @default("alternate_life")
+  sanitizedPayload Json
+  isPublished      Boolean          @default(true)
+  isFeatured       Boolean          @default(false)
+  moderationStatus ModerationStatus @default(VISIBLE)
+  viewCount        Int              @default(0)
+  publishedAt      DateTime         @default(now())
+  unpublishedAt    DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  recap          Recap           @relation(fields: [recapId], references: [id], onDelete: Cascade)
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestSession   GuestSession?   @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+  contentReports ContentReport[]
+
+  @@index([isPublished, moderationStatus, publishedAt])
+  @@index([category])
+  @@map("public_shares")
+}
+
+model Challenge {
+  id                   String         @id @default(cuid())
+  slug                 String         @unique
+  creatorUserId        String?
+  creatorGuestId       String?
+  titleEn              String
+  titleBn              String
+  descriptionEn        String
+  descriptionBn        String
+  anonymizedProfile    Json
+  startingUniverseSeed String
+  startingAge          Int
+  startingChapter      Int
+  mode                 SimulationMode @default(NEW_LIFE)
+  isActive             Boolean        @default(true)
+  participantCount     Int            @default(0)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  creatorUser    User?                    @relation(fields: [creatorUserId], references: [id], onDelete: SetNull)
+  creatorGuest   GuestSession?            @relation(fields: [creatorGuestId], references: [id], onDelete: SetNull)
+  participations ChallengeParticipation[]
+
+  @@index([isActive, createdAt])
+  @@map("challenges")
+}
+
+model ChallengeParticipation {
+  id               String   @id @default(cuid())
+  challengeId      String
+  universeId       String
+  participantLabel String
+  summaryPayload   Json
+  createdAt        DateTime @default(now())
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  universe  Universe  @relation(fields: [universeId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, universeId])
+  @@map("challenge_participations")
+}
+
+model ContentReport {
+  id             String       @id @default(cuid())
+  publicShareId  String
+  reporterUserId String?
+  reporterIpHash String?
+  reason         String
+  details        String?
+  status         ReportStatus @default(OPEN)
+  resolvedById   String?
+  resolvedAt     DateTime?
+  resolutionNote String?
+  createdAt      DateTime     @default(now())
+
+  publicShare PublicShare @relation(fields: [publicShareId], references: [id], onDelete: Cascade)
+  reporter    User?       @relation("ReporterReports", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  resolvedBy  User?       @relation("ResolverReports", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("content_reports")
+}
+
+model AiUsage {
+  id               String       @id @default(cuid())
+  userId           String?
+  guestSessionId   String?
+  provider         String
+  model            String
+  feature          String
+  promptTokens     Int          @default(0)
+  completionTokens Int          @default(0)
+  estimatedCostUsd Float        @default(0)
+  latencyMs        Int          @default(0)
+  status           AiCallStatus @default(SUCCESS)
+  createdAt        DateTime     @default(now())
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([guestSessionId, createdAt])
+  @@map("ai_usage")
+}
+
+model FeatureFlag {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String
+  enabled     Boolean  @default(true)
+  config      Json?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("feature_flags")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  targetType  String
+  targetId    String?
+  metadata    Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([action, createdAt])
+  @@index([actorUserId])
+  @@map("audit_logs")
+}
