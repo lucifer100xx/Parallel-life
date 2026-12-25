@@ -30,6 +30,7 @@ export interface CardRenderInput {
   customBg?: string;
   fontStyle?: "serif" | "sans";
   portraitUrl?: string | null;
+  compositeArtPaths?: string[];
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -144,11 +145,17 @@ export async function renderRecapToPngBlob(input: CardRenderInput): Promise<{
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // 4. Load artwork (same-origin, export-safe)
+  // 4. Load artwork (same-origin, export-safe — supports multi-world composite montage!)
   const artSrc = ILLUSTRATION_PATHS[tpl.config.artKey] || ILLUSTRATION_PATHS["hero-crossroads"];
-  const [artImg, portraitImg] = await Promise.all([
+  const compositePaths =
+    input.compositeArtPaths && input.compositeArtPaths.length >= 2
+      ? input.compositeArtPaths.slice(0, 3)
+      : null;
+
+  const [artImg, portraitImg, compositeImgs] = await Promise.all([
     loadImage(artSrc),
     input.portraitUrl ? loadImage(input.portraitUrl) : Promise.resolve(null),
+    compositePaths ? Promise.all(compositePaths.map(loadImage)) : Promise.resolve(null),
   ]);
 
   const titleFontFamily =
@@ -181,7 +188,36 @@ export async function renderRecapToPngBlob(input: CardRenderInput): Promise<{
   const artW = isLandscape ? Math.round((w - pad * 2.5) * 0.48) : w - pad * 2;
   const artH = isLandscape ? h - pad * 2 - 125 : Math.round(h * 0.34);
 
-  if (artImg) {
+  if (compositeImgs && compositeImgs.every(Boolean)) {
+    ctx.save();
+    drawRoundedRect(ctx, artX, artY, artW, artH, 24);
+    ctx.clip();
+    const sliceW = artW / compositeImgs.length;
+    compositeImgs.forEach((img, idx) => {
+      if (!img) return;
+      const sx = artX + idx * sliceW;
+      const scale = Math.max((sliceW + 30) / img.width, artH / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx, artY, sliceW + 2, artH);
+      ctx.clip();
+      ctx.drawImage(img, sx + (sliceW - dw) / 2, artY + (artH - dh) / 2, dw, dh);
+      ctx.restore();
+    });
+    const scrim = ctx.createLinearGradient(0, artY + artH * 0.5, 0, artY + artH);
+    scrim.addColorStop(0, "transparent");
+    scrim.addColorStop(1, "rgba(15, 14, 26, 0.78)");
+    ctx.fillStyle = scrim;
+    ctx.fillRect(artX, artY, artW, artH);
+    ctx.restore();
+
+    drawRoundedRect(ctx, artX, artY, artW, artH, 24);
+    ctx.strokeStyle = `${accent}55`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else if (artImg) {
     ctx.save();
     drawRoundedRect(ctx, artX, artY, artW, artH, 24);
     ctx.clip();
@@ -334,4 +370,98 @@ export async function renderRecapToPngBlob(input: CardRenderInput): Promise<{
   });
 
   return { blob, width: w, height: h };
+}
+
+/**
+ * Exports a short animated cinematic video recap (WebM) using HTML5 Canvas captureStream + MediaRecorder
+ * when supported by the user's browser, while keeping static PNG export universally available.
+ */
+export async function renderAnimatedRecapWebmBlob(
+  input: CardRenderInput,
+  durationMs = 4200
+): Promise<{ blob: Blob; mimeType: string } | null> {
+  if (typeof window === "undefined" || typeof MediaRecorder === "undefined") {
+    return null;
+  }
+
+  const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+    ? "video/webm;codecs=vp9"
+    : MediaRecorder.isTypeSupported("video/webm")
+    ? "video/webm"
+    : null;
+  if (!mimeType) return null;
+
+  const { blob: basePng } = await renderRecapToPngBlob({
+    ...input,
+    dimension: input.dimension === "landscape" ? "landscape" : "ig_story",
+  });
+  const baseUrl = URL.createObjectURL(basePng);
+  const baseImg = await loadImage(baseUrl);
+  URL.revokeObjectURL(baseUrl);
+  if (!baseImg) return null;
+
+  const w = Math.min(720, baseImg.width);
+  const h = Math.round((baseImg.height / baseImg.width) * w);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || typeof canvas.captureStream !== "function") return null;
+
+  const stream = canvas.captureStream(24);
+  const recorder = new MediaRecorder(stream, { mimeType });
+  const chunks: BlobPart[] = [];
+  recorder.ondataavailable = (e) => {
+    if (e.data.size > 0) chunks.push(e.data);
+  };
+
+  const particles = Array.from({ length: 28 }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    r: 1.5 + Math.random() * 2.4,
+    vy: -0.6 - Math.random() * 0.8,
+  }));
+
+  const done = new Promise<Blob>((resolve) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+  });
+
+  recorder.start();
+  const started = performance.now();
+
+  await new Promise<void>((resolve) => {
+    const step = (now: number) => {
+      const elapsed = now - started;
+      const progress = Math.min(1, elapsed / durationMs);
+      const scale = 1 + progress * 0.05;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-w / 2, -h / 2);
+      ctx.drawImage(baseImg, 0, 0, w, h);
+      ctx.restore();
+
+      for (const p of particles) {
+        p.y += p.vy;
+        if (p.y < -6) p.y = h + 6;
+        ctx.fillStyle = "rgba(245, 196, 120, 0.55)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (elapsed < durationMs) {
+        requestAnimationFrame(step);
+      } else {
+        recorder.stop();
+        resolve();
+      }
+    };
+    requestAnimationFrame(step);
+  });
+
+  const videoBlob = await done;
+  return { blob: videoBlob, mimeType };
 }

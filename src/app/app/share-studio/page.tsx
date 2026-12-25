@@ -3,12 +3,13 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Copy, Download, Globe, Share2, Sparkles } from "lucide-react";
+import { Check, Copy, Download, Film, Globe, Share2, Sparkles } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { RECAP_TEMPLATES } from "@/domain/recap/templates";
 import { ILLUSTRATION_PATHS } from "@/domain/events/schema";
 import {
   EXPORT_DIMENSIONS,
+  renderAnimatedRecapWebmBlob,
   renderRecapToPngBlob,
   type ExportDimensionKey,
 } from "@/lib/recap-canvas";
@@ -57,6 +58,8 @@ function ShareStudioInner() {
   const [portraitPreview, setPortraitPreview] = useState<string | null>(null);
 
   const [downloading, setDownloading] = useState(false);
+  const [exportingVideo, setExportingVideo] = useState(false);
+  const [videoFallbackNote, setVideoFallbackNote] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [publishConsent, setPublishConsent] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -144,6 +147,54 @@ function ShareStudioInner() {
       URL.revokeObjectURL(url);
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleDownloadVideo = async () => {
+    setExportingVideo(true);
+    setVideoFallbackNote(null);
+    try {
+      const video = await renderAnimatedRecapWebmBlob({
+        templateSlug,
+        dimension,
+        locale: cardLocale,
+        headline,
+        quote,
+        displayName: effectiveDisplayName,
+        universeName: reveal?.universeName || "Parallel Universe",
+        origin: hidePrivateDetails ? (cardLocale === "bn" ? "বাংলাদেশ" : "Bangladesh") : reveal?.origin || "Bangladesh",
+        currentAge: reveal?.currentAge ?? 25,
+        currentLocation: hidePrivateDetails
+          ? cardLocale === "bn"
+            ? "সমান্তরাল দিগন্ত"
+            : "Parallel Horizon"
+          : reveal?.currentLocation || "Dhaka, Bangladesh",
+        archetypeTitle: reveal?.archetype
+          ? cardLocale === "bn"
+            ? reveal.archetype.titleBn
+            : reveal.archetype.titleEn
+          : null,
+        milestones: visibleMilestones,
+        customAccent: customAccent || undefined,
+        fontStyle,
+        portraitUrl: portraitPreview,
+      });
+
+      if (!video) {
+        setVideoFallbackNote(
+          "Your browser does not support in-browser WebM video encoding—use Download PNG above for crisp static posters."
+        );
+        return;
+      }
+
+      const url = URL.createObjectURL(video.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `parallellife-${templateSlug}-animated.webm`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExportingVideo(false);
     }
   };
 
@@ -454,6 +505,16 @@ function ShareStudioInner() {
             </button>
             <button
               type="button"
+              disabled={exportingVideo}
+              onClick={() => void handleDownloadVideo()}
+              className="btn-gold-outline inline-flex items-center gap-1.5 rounded-full px-4 py-3 text-xs font-medium"
+              data-testid="download-video-btn"
+            >
+              <Film className="h-4 w-4" />
+              <span>{exportingVideo ? "Recording..." : "Animated WebM"}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => void handleCopyCaption()}
               className="btn-gold-outline inline-flex items-center gap-1.5 rounded-full px-4 py-3 text-xs font-medium"
             >
@@ -470,6 +531,9 @@ function ShareStudioInner() {
               <Share2 className="h-4 w-4" />
             </button>
           </div>
+          {videoFallbackNote && (
+            <p className="text-xs text-amber-200">{videoFallbackNote}</p>
+          )}
         </div>
 
         {/* Live Card Preview & Opt-in Public Publishing */}

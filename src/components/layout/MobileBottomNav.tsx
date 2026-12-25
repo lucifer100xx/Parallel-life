@@ -3,36 +3,33 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, GitBranch, Home, Sparkles, BookHeart } from "lucide-react";
+import { Compass, Film, Home, Sparkles } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
-import { UI_COPY } from "@/lib/i18n";
 
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { locale, theme } = useApp();
-  const copy = UI_COPY[locale];
 
   const items = [
-    { href: "/app", icon: Home, label: copy.nav.dashboard },
-    { href: "/app/universes", icon: Compass, label: locale === "bn" ? "মহাবিশ্ব" : "Universes" },
-    { href: "/app/multiverse", icon: GitBranch, label: locale === "bn" ? "শাখা" : "Multiverse" },
-    { href: "/app/share-studio", icon: Sparkles, label: locale === "bn" ? "স্টুডিও" : "Share" },
-    { href: "/app/diary", icon: BookHeart, label: copy.nav.diary },
+    { href: "/", icon: Home, label: locale === "bn" ? "হোম" : "Home" },
+    { href: "/app/create", icon: Film, label: locale === "bn" ? "শুরু" : "Play" },
+    { href: "/app/universes", icon: Compass, label: locale === "bn" ? "যাত্রা" : "Journeys" },
+    { href: "/app/share-studio", icon: Sparkles, label: locale === "bn" ? "শেয়ার" : "Share" },
   ];
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-md lg:hidden"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-md md:hidden"
       style={{
         backgroundColor: theme === "midnight" ? "rgba(20, 19, 34, 0.94)" : "rgba(245, 239, 229, 0.96)",
         borderColor: "var(--border-subtle)",
       }}
       aria-label="Mobile quick navigation"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-5">
+      <div className="mx-auto grid max-w-md grid-cols-4">
         {items.map((item) => {
           const Icon = item.icon;
-          const active = pathname === item.href || (item.href !== "/app" && pathname.startsWith(item.href));
+          const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
           return (
             <Link
               key={item.href}

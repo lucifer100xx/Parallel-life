@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Sun, X, Globe, ShieldCheck, LogOut } from "lucide-react";
+import { Menu, Moon, Sun, X, Globe, LogOut, Sparkles } from "lucide-react";
 import { ParallelLogo } from "@/components/brand/ParallelLogo";
 import { useApp } from "@/components/providers/AppProvider";
 import { UI_COPY } from "@/lib/i18n";
@@ -14,33 +14,19 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const copy = UI_COPY[locale];
 
-  const isAppRoute = pathname.startsWith("/app") || pathname.startsWith("/admin");
-
-  const publicLinks = [
+  // Simplified, film-first navigation — zero complicated dashboard clutter!
+  const navItems = [
+    { href: "/app/create", label: locale === "bn" ? "নতুন গল্প" : "New Story" },
+    { href: "/app/universes", label: locale === "bn" ? "আমার যাত্রা" : "My Journeys" },
     { href: "/explore", label: copy.nav.explore },
-    { href: "/app/universes", label: copy.nav.myUniverses },
-    { href: "/#how-it-works", label: copy.nav.howItWorks },
-    { href: "/about", label: locale === "bn" ? "আমাদের কথা" : "About" },
-  ];
-
-  const appLinks = [
-    { href: "/app", label: copy.nav.dashboard },
-    { href: "/app/universes", label: copy.nav.myUniverses },
-    { href: "/app/multiverse", label: copy.nav.multiverse },
-    { href: "/app/compare", label: copy.nav.compare },
-    { href: "/app/lab", label: copy.nav.lab },
-    { href: "/app/diary", label: copy.nav.diary },
-    { href: "/app/museum", label: copy.nav.museum },
     { href: "/app/share-studio", label: copy.nav.shareStudio },
   ];
-
-  const navItems = isAppRoute ? appLinks : publicLinks;
 
   return (
     <header
       className="sticky top-0 z-40 border-b backdrop-blur-md"
       style={{
-        backgroundColor: theme === "midnight" ? "rgba(20, 19, 34, 0.86)" : "rgba(245, 239, 229, 0.9)",
+        backgroundColor: theme === "midnight" ? "rgba(20, 19, 34, 0.88)" : "rgba(245, 239, 229, 0.92)",
         borderColor: "var(--border-subtle)",
       }}
     >
@@ -49,9 +35,9 @@ export function SiteHeader() {
           <ParallelLogo size={30} />
         </Link>
 
-        <nav className="hidden items-center gap-5 lg:flex" aria-label="Main navigation">
+        <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
           {navItems.map((item) => {
-            const active = pathname === item.href;
+            const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             return (
               <Link
                 key={item.href}
@@ -65,16 +51,6 @@ export function SiteHeader() {
               </Link>
             );
           })}
-          {auth.user?.role === "ADMIN" && (
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1 text-sm font-medium"
-              style={{ color: "var(--accent-teal)" }}
-            >
-              <ShieldCheck className="h-4 w-4" />
-              {copy.nav.admin}
-            </Link>
-          )}
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -96,7 +72,6 @@ export function SiteHeader() {
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors"
             style={{ borderColor: "var(--border-subtle)", color: "var(--text)" }}
             aria-label="Toggle visual theme"
-            title={theme === "midnight" ? "Switch to Memories Theme" : "Switch to Midnight Theme"}
             data-testid="theme-toggle"
           >
             {theme === "midnight" ? (
@@ -136,16 +111,17 @@ export function SiteHeader() {
               </Link>
               <Link
                 href="/app/create"
-                className="btn-gold-outline rounded-full px-5 py-1.5 text-sm font-medium"
+                className="btn-gold-outline inline-flex items-center gap-1.5 rounded-full px-5 py-1.5 text-sm font-medium"
               >
-                {copy.nav.start}
+                <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--accent-gold)" }} />
+                <span>{copy.nav.start}</span>
               </Link>
             </div>
           )}
 
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border md:hidden"
             style={{ borderColor: "var(--border-subtle)" }}
             onClick={() => setMenuOpen((o) => !o)}
             aria-label="Toggle navigation menu"
@@ -157,13 +133,13 @@ export function SiteHeader() {
 
       {menuOpen && (
         <div
-          className="border-t px-4 py-4 lg:hidden"
+          className="border-t px-4 py-4 md:hidden"
           style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-subtle)" }}
         >
           <div className="grid grid-cols-2 gap-2">
-            {[...publicLinks, ...appLinks].map((item) => (
+            {navItems.map((item) => (
               <Link
-                key={`${item.href}-${item.label}`}
+                key={item.href}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
                 className="rounded-lg px-3 py-2.5 text-sm font-medium"
@@ -172,54 +148,34 @@ export function SiteHeader() {
                 {item.label}
               </Link>
             ))}
-            {auth.user?.role === "ADMIN" && (
-              <Link
-                href="/admin"
-                onClick={() => setMenuOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium"
-                style={{ color: "var(--accent-teal)" }}
-              >
-                {copy.nav.admin}
-              </Link>
-            )}
+            <Link
+              href="/app/settings"
+              onClick={() => setMenuOpen(false)}
+              className="rounded-lg px-3 py-2.5 text-sm font-medium"
+              style={{ color: "var(--text-muted)" }}
+            >
+              {copy.nav.settings}
+            </Link>
           </div>
           <div className="mt-4 flex flex-wrap gap-2 border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
             {auth.user ? (
-              <>
-                <Link
-                  href="/app/settings"
-                  onClick={() => setMenuOpen(false)}
-                  className="btn-gold-outline rounded-full px-4 py-2 text-xs font-medium"
-                >
-                  {copy.nav.settings} ({auth.user.name})
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void logout();
-                  }}
-                  className="rounded-full border px-4 py-2 text-xs"
-                  style={{ borderColor: "var(--border-subtle)" }}
-                >
-                  {locale === "bn" ? "সাইন আউট" : "Sign Out"}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void logout();
+                }}
+                className="rounded-full border px-4 py-2 text-xs"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                {locale === "bn" ? "সাইন আউট" : "Sign Out"}
+              </button>
             ) : (
               <>
-                <Link
-                  href="/login"
-                  onClick={() => setMenuOpen(false)}
-                  className="rounded-full border px-4 py-2 text-xs font-medium"
-                  style={{ borderColor: "var(--border-subtle)" }}
-                >
+                <Link href="/login" onClick={() => setMenuOpen(false)} className="rounded-full border px-4 py-2 text-xs font-medium" style={{ borderColor: "var(--border-subtle)" }}>
                   {copy.nav.login}
                 </Link>
-                <Link
-                  href="/register"
-                  onClick={() => setMenuOpen(false)}
-                  className="btn-primary rounded-full px-4 py-2 text-xs font-medium"
-                >
+                <Link href="/register" onClick={() => setMenuOpen(false)} className="btn-primary rounded-full px-4 py-2 text-xs font-medium">
                   {copy.nav.register}
                 </Link>
               </>

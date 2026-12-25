@@ -1503,7 +1503,7 @@ export const CH2_EVENTS: StoryEvent[] = [
     titleEn: "Chand Raat Crescent and Mehendi Cones",
     titleBn: "চাঁদরাতের ছাদ আর হাতে মেহেদির আলপনা",
     descriptionEn:
-      "'O mon Romzaner oi rojar sheshe...' drifts from every radio and TV across the neighborhood! On the breezy rooftop, cousins squint westward trying to spot the silver Eid moon first while bowls of fresh mehendi wait downstairs.",
+      "'O mon Romzaner oi rojar sheshe...' drifts from every radio and open window across the neighborhood! On the breezy rooftop, cousins squint westward trying to spot the silver Eid moon first while bowls of fresh mehendi wait downstairs.",
     descriptionBn:
       "'ও মন রমজানের ঐ রোজার শেষে...' গানটা পাড়ার সব জানালা থেকে ভেসে আসছে! ছাদে উঠে ভাইবোনদের সাথে পশ্চিম আকাশে চিকন ঈদের চাঁদ আগে দেখার প্রতিযোগিতা, আর নিচে অপেক্ষা করছে তাজা মেহেদি।",
     locationConstraints: {},

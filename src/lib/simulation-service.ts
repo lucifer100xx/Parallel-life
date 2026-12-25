@@ -16,6 +16,7 @@ import type {
   PendingEffectRecord,
   SimulationStateSnapshot,
 } from "@/domain/simulation/types";
+import { buildAgeSchedule } from "@/lib/story-director";
 import type { Prisma } from "@prisma/client";
 
 export interface ActorIdentity {
@@ -167,6 +168,12 @@ export async function createCharacterWithUniverse(
     universeName?: string;
     seed?: string;
     timeHorizonYears?: number;
+    storyOutputLanguage?: "en" | "bn" | "banglish";
+    upbringingText?: string;
+    childhoodDream?: string;
+    currentActivity?: string;
+    alternateDesire?: string;
+    inferredTags?: string[];
   },
   actor: ActorIdentity
 ) {
@@ -179,8 +186,15 @@ export async function createCharacterWithUniverse(
     }
   }
 
-  const locationParts = [input.district, input.division, input.country || "Bangladesh"].filter(Boolean);
-  const initialLocation = locationParts.length > 0 ? locationParts.join(", ") : "Dhaka, Bangladesh";
+  const locationParts = Array.from(
+    new Set([input.district, input.division, input.country || "Bangladesh"].filter(Boolean))
+  );
+  const initialLocation =
+    !input.district && !input.division && input.settlementType === "VILLAGE"
+      ? "A Bangladeshi Village"
+      : locationParts.length > 0
+      ? locationParts.join(", ")
+      : "Dhaka, Bangladesh";
   const currentYear = input.birthYear + input.startingAge;
   const currentChapter = getChapterForAge(input.startingAge);
   const seed = input.seed || generateOpaqueToken(10);
@@ -256,6 +270,14 @@ export async function createCharacterWithUniverse(
       });
     }
 
+    const ageSchedule = buildAgeSchedule(input.mode, input.startingAge);
+    const openingAge =
+      input.mode === "REWRITE_PAST" || input.mode === "NEW_LIFE"
+        ? ageSchedule[0]
+        : input.startingAge;
+    const openingYear = input.birthYear + openingAge;
+    const openingChapter = getChapterForAge(openingAge);
+
     const universe = await tx.universe.create({
       data: {
         characterId: character.id,
@@ -264,23 +286,23 @@ export async function createCharacterWithUniverse(
         name:
           input.universeName ||
           (input.mode === "REWRITE_PAST"
-            ? "Alternate Branch Alpha"
+            ? "The Path Rewritten"
             : input.mode === "SIMULATE_FUTURE"
-            ? "Future Horizon Alpha"
-            : "Prime Universe"),
+            ? "Horizon Ahead"
+            : "Another Beginning"),
         description:
           input.mode === "REWRITE_PAST"
-            ? "Exploring how a different past crossroads might have unfolded."
+            ? "Exploring how an earlier crossroads might have unfolded."
             : input.mode === "SIMULATE_FUTURE"
-            ? "Hypothetical future exploration based on your chosen assumptions."
-            : "Original fictional life timeline.",
+            ? "Exploring fictional future possibilities."
+            : "A fictional alternate Bangladeshi life story.",
         color: "#8B5CF6",
         isOriginal: true,
         isRealLife: false,
         seed,
-        currentAge: input.startingAge,
-        currentYear,
-        currentChapter,
+        currentAge: openingAge,
+        currentYear: openingYear,
+        currentChapter: openingChapter,
         currentLocation: initialLocation,
         status: "ACTIVE",
         archetypeKey: archetype.key,
@@ -298,6 +320,19 @@ export async function createCharacterWithUniverse(
         flags: initialState.flags,
         completedEventIds: initialState.completedEventIds,
         chosenEventChoices: initialState.chosenEventChoices,
+        customAttributes: {
+          beatIndex: 0,
+          totalBeats: ageSchedule.length,
+          storyOutputLanguage: input.storyOutputLanguage || "en",
+          upbringingText: input.upbringingText || initialLocation,
+          childhoodDream: input.childhoodDream || input.dreams[0] || "finding a meaningful path",
+          currentActivity: input.currentActivity || "",
+          alternateDesire: input.alternateDesire || "",
+          ageSchedule,
+          importantFacts: [],
+          narrativeSummary: "",
+          inferredTags: input.inferredTags || input.interests,
+        } as Prisma.InputJsonValue,
       },
     });
 

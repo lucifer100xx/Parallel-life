@@ -29,6 +29,12 @@ const CreateCharacterSchema = z.object({
   realLifeBaseline: z.record(z.string(), z.unknown()).nullable().optional(),
   universeName: z.string().trim().min(1).max(80).optional(),
   timeHorizonYears: z.number().int().min(1).max(30).optional(),
+  storyOutputLanguage: z.enum(["en", "bn", "banglish"]).optional(),
+  upbringingText: z.string().max(300).optional(),
+  childhoodDream: z.string().max(300).optional(),
+  currentActivity: z.string().max(300).optional(),
+  alternateDesire: z.string().max(400).optional(),
+  inferredTags: z.array(z.string().max(40)).max(16).optional(),
 });
 
 export async function GET() {

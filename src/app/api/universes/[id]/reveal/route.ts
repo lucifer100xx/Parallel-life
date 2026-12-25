@@ -3,6 +3,7 @@ import { getOwnedUniverseWithDetails, lifeStateRowToSnapshot } from "@/lib/simul
 import { computeArchetype, generateSecondChanceActions } from "@/domain/simulation/engine";
 import { LIFE_ARCHETYPES } from "@/domain/simulation/types";
 import { generateOptionalAiNarrative } from "@/lib/ai";
+import { extractStoryMeta } from "@/lib/story-director";
 import { ok, handleRouteError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +81,7 @@ export async function GET(
     ]);
 
     const secondChanceActions = generateSecondChanceActions(turningPoints, locale);
+    const storyMeta = extractStoryMeta(universe.lifeState.customAttributes, universe.character);
 
     return ok({
       reveal: {
@@ -87,6 +89,12 @@ export async function GET(
         universeName: universe.name,
         color: universe.color,
         characterName: universe.character.name,
+        settlementType: universe.character.settlementType,
+        upbringingText: storyMeta.upbringingText,
+        childhoodDream: storyMeta.childhoodDream,
+        alternateDesire: storyMeta.alternateDesire,
+        inferredTags: storyMeta.inferredTags,
+        storyOutputLanguage: storyMeta.storyOutputLanguage,
         origin,
         currentAge: universe.currentAge,
         currentYear: universe.currentYear,
