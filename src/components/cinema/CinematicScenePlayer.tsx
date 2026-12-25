@@ -18,6 +18,7 @@ interface CinematicScenePlayerProps {
   progressText?: string;
   transitionBanner?: string | null;
   onSkipTransition?: () => void;
+  characterOverlay?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
   minHeightClass?: string;
@@ -31,6 +32,7 @@ export function CinematicScenePlayer({
   progressText,
   transitionBanner,
   onSkipTransition,
+  characterOverlay,
   children,
   className = "",
   minHeightClass = "min-h-[380px] sm:min-h-[460px]",
@@ -238,7 +240,7 @@ export function CinematicScenePlayer({
         <img
           src={scene.imagePath || CURATED_SCENE_LIBRARY["hero-crossroads"].imagePath}
           alt={alt}
-          className={`h-full w-full object-cover object-center ${activeMotionClass}`}
+          className={`anime-art-grade h-full w-full object-cover object-center ${activeMotionClass}`}
         />
       </div>
 
@@ -254,6 +256,13 @@ export function CinematicScenePlayer({
         className="pointer-events-none absolute inset-0 h-full w-full"
         aria-hidden="true"
       />
+
+      {/* Subtle Optional Anime Character Overlay */}
+      {characterOverlay && (
+        <div className="pointer-events-none absolute bottom-0 right-4 z-10 hidden opacity-95 drop-shadow-[0_10px_28px_rgba(16,17,29,0.75)] sm:block md:right-8">
+          {characterOverlay}
+        </div>
+      )}
 
       {/* Top Metadata & Minimal Cinema Controls */}
       <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 p-4 sm:p-6">
@@ -356,3 +365,5 @@ export function CinematicScenePlayer({
     </div>
   );
 }
+
+export { CinematicScenePlayer as AnimeScenePlayer };

@@ -6,6 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowRight, GitBranch, History, PenLine, Sparkles, X } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { CinematicScenePlayer } from "@/components/cinema/CinematicScenePlayer";
+import { AnimeCharacter } from "@/components/anime/AnimeCharacter";
+import { TypewriterSubtitle } from "@/components/anime/UniverseLetterCard";
 import { resolveSceneAsset } from "@/domain/scenes/catalog";
 import { ambientAudio } from "@/lib/ambient-audio";
 import type { StoryOutputLanguage } from "@/domain/nlu/banglish";
@@ -383,6 +385,20 @@ export default function CinematicStoryPlayerPage() {
         progressText={
           storyLang === "bn" ? `দৃশ্য ${beatNum} / ${totalBeats}` : `Scene ${beatNum} of ${totalBeats}`
         }
+        characterOverlay={
+          <AnimeCharacter
+            age={scene?.age ?? universe.currentAge}
+            size={128}
+            config={{
+              clothingStyle:
+                (scene?.age ?? universe.currentAge) <= 16
+                  ? "school_uniform"
+                  : (scene?.age ?? universe.currentAge) >= 26
+                  ? "modern_blazer"
+                  : "casual",
+            }}
+          />
+        }
         transitionBanner={transitionBanner}
         onSkipTransition={skipTransitionNow}
         minHeightClass="min-h-[380px] sm:min-h-[450px]"
@@ -422,13 +438,14 @@ export default function CinematicStoryPlayerPage() {
             </button>
           </div>
         ) : scene ? (
-          <div className="max-w-3xl">
+          <div className="max-w-2xl">
             <h1 className="font-display text-3xl font-semibold text-white sm:text-5xl">
               {pickText(scene.titleEn, scene.titleBn, scene.titleBanglish)}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-slate-100/95 sm:text-lg">
-              {pickText(scene.narrativeEn, scene.narrativeBn, scene.narrativeBanglish)}
-            </p>
+            <TypewriterSubtitle
+              text={pickText(scene.narrativeEn, scene.narrativeBn, scene.narrativeBanglish)}
+              className="mt-3 text-base leading-relaxed text-slate-100/95 sm:text-lg"
+            />
           </div>
         ) : null}
       </CinematicScenePlayer>

@@ -270,7 +270,20 @@ export async function createCharacterWithUniverse(
       });
     }
 
-    const ageSchedule = buildAgeSchedule(input.mode, input.startingAge);
+    const rawPrefs = (input.lifestylePreferences ?? {}) as Record<string, unknown>;
+    const requestedBeats =
+      typeof rawPrefs.targetBeats === "number" && rawPrefs.targetBeats >= 4 && rawPrefs.targetBeats <= 25
+        ? Math.round(rawPrefs.targetBeats)
+        : null;
+    const baseSchedule = buildAgeSchedule(input.mode, input.startingAge);
+    const ageSchedule =
+      requestedBeats && requestedBeats !== baseSchedule.length
+        ? Array.from({ length: requestedBeats }, (_, i) => {
+            const startAge = baseSchedule[0];
+            const endAge = input.mode === "SIMULATE_FUTURE" ? startAge + 28 : 55;
+            return Math.round(startAge + ((endAge - startAge) * i) / Math.max(1, requestedBeats - 1));
+          })
+        : baseSchedule;
     const openingAge =
       input.mode === "REWRITE_PAST" || input.mode === "NEW_LIFE"
         ? ageSchedule[0]

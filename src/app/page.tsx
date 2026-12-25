@@ -3,148 +3,90 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Film, Sparkles, Compass, Clock, Share2 } from "lucide-react";
+import { ArrowRight, Clock, Film, Shuffle, Sparkles, History } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { UI_COPY } from "@/lib/i18n";
-import { CinematicScenePlayer } from "@/components/cinema/CinematicScenePlayer";
+import { AnimeScenePlayer } from "@/components/cinema/CinematicScenePlayer";
 import { CURATED_SCENE_LIBRARY } from "@/domain/scenes/catalog";
-
-interface SampleCrossroads {
-  id: string;
-  labelEn: string;
-  labelBn: string;
-  age: number;
-  actualEn: string[];
-  actualBn: string[];
-  parallelEn: string[];
-  parallelBn: string[];
-}
-
-const SAMPLES: SampleCrossroads[] = [
-  {
-    id: "coding",
-    labelEn: "Learn programming at age 12",
-    labelBn: "১২ বছর বয়সে প্রোগ্রামিং শেখা",
-    age: 12,
-    actualEn: [
-      "Kept coding as a distant curiosity",
-      "Studied a conventional university subject",
-      "Entered tech years later in Dhaka",
-    ],
-    actualBn: [
-      "কম্পিউটার শেখাটা দূরেই থেকে গেল",
-      "চেনা ছকের বিশ্ববিদ্যালয়ে পড়াশোনা",
-      "অনেক পরে কর্মজীবনে প্রযুক্তির সাথে পরিচয়",
-    ],
-    parallelEn: [
-      "Built a small village-school tool by age 16",
-      "Found early mentors & campus hackathons",
-      "Co-founded an independent Dhaka product studio",
-    ],
-    parallelBn: [
-      "১৬ বছরেই স্কুলের জন্য ছোট্ট একটি সফটওয়্যার তৈরি",
-      "ক্যাম্পাসের প্রোগ্রামিং আড্ডা ও মেন্টরদের সান্নিধ্য",
-      "ঢাকায় নিজের স্বাধীন প্রযুক্তি উদ্যোগের শুরু",
-    ],
-  },
-  {
-    id: "abroad",
-    labelEn: "Apply for a scholarship abroad",
-    labelBn: "বিদেশে উচ্চশিক্ষার স্কলারশিপ",
-    age: 22,
-    actualEn: [
-      "Started a steady role in Dhaka",
-      "Stayed close to family and old friends",
-      "Built deep roots in a familiar neighborhood",
-    ],
-    actualBn: [
-      "ঢাকায় স্থিতিশীল একটি চাকরিতে যোগদান",
-      "মা-বাবা আর পুরোনো বন্ধুদের কাছাকাছি থাকা",
-      "চেনা শহরের মায়ায় গড়ে ওঠা জীবন",
-    ],
-    parallelEn: [
-      "Flew out for a funded Master's degree",
-      "Navigated winter cities and global teams",
-      "Returned every Eid carrying a wider horizon",
-    ],
-    parallelBn: [
-      "বৃত্তি নিয়ে বিদেশে মাস্টার্স করতে পাড়ি জমানো",
-      "নতুন শহরের শীত আর আন্তর্জাতিক টিমে কাজ",
-      "প্রতি ঈদে নতুন অভিজ্ঞতা নিয়ে দেশে ফেরা",
-    ],
-  },
-  {
-    id: "dream",
-    labelEn: "Follow a childhood dream",
-    labelBn: "ছোটবেলার স্বপ্ন ধরে রাখা",
-    age: 18,
-    actualEn: [
-      "Packed notebooks away after HSC",
-      "Prioritized a predictable routine",
-      "Wondered quietly what might have been",
-    ],
-    actualBn: [
-      "এইচএসসির পর স্বপ্নের খাতা তুলে রাখা",
-      "নিরাপদ ও পরিচিত রুটিন বেছে নেওয়া",
-      "মাঝে মাঝে মনে প্রশ্ন জাগা—যদি চেষ্টা করতাম?",
-    ],
-    parallelEn: [
-      "Weathered early doubts and late-night practice",
-      "Found a small community who believed in the craft",
-      "Turned a village dream into a defining chapter",
-    ],
-    parallelBn: [
-      "শুরুর অনিশ্চয়তা আর রাত জাগা অনুশীলন পেরিয়ে এগিয়ে চলা",
-      "সমমনা মানুষদের ভালোবাসা আর অনুপ্রেরণা পাওয়া",
-      "শৈশবের সেই স্বপ্নকেই জীবনের গল্পে পরিণত করা",
-    ],
-  },
-];
+import {
+  FLASHBACK_MEMORIES,
+  JOURNEY_LENGTHS,
+  TRENDING_SCENARIOS,
+  getDailyWhatIfScenario,
+  getSurpriseScenario,
+  type JourneyLengthKey,
+} from "@/domain/scenarios/catalog";
 
 export default function LandingPage() {
-  const { locale, auth, ensureGuestSession } = useApp();
+  const { locale, auth, ensureGuestSession, refreshAuth } = useApp();
   const router = useRouter();
   const copy = UI_COPY[locale];
-  const [sampleId, setSampleId] = useState("coding");
-  const [starting, setStarting] = useState(false);
 
-  const activeSample = SAMPLES.find((s) => s.id === sampleId) ?? SAMPLES[0];
+  const [journeyLength, setJourneyLength] = useState<JourneyLengthKey>("full");
+  const [startingId, setStartingId] = useState<string | null>(null);
+  const dailyScenario = getDailyWhatIfScenario();
 
-  const handleStart = async (mode: "REWRITE_PAST" | "SIMULATE_FUTURE" | "NEW_LIFE") => {
-    setStarting(true);
+  const handleStartIntro = async (mode: "REWRITE_PAST" | "SIMULATE_FUTURE" | "NEW_LIFE") => {
+    setStartingId(mode);
     await ensureGuestSession();
-    router.push(`/app/create?mode=${mode}`);
+    router.push(`/app/create?mode=${mode}&length=${journeyLength}`);
+  };
+
+  const handleQuickLaunchScenario = async (scenarioId: string) => {
+    setStartingId(scenarioId);
+    try {
+      const res = await fetch("/api/scenarios/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scenarioId,
+          journeyLength,
+          storyOutputLanguage: locale === "bn" ? "bn" : "en",
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        await refreshAuth();
+        router.push(`/app/story/${json.data.universe.id}`);
+      } else {
+        router.push(`/app/create?length=${journeyLength}`);
+      }
+    } catch {
+      router.push(`/app/create?length=${journeyLength}`);
+    } finally {
+      setStartingId(null);
+    }
   };
 
   return (
-    <div className="relative pb-20 md:pb-8">
-      {/* CINEMATIC ANIMATED SPLIT-WORLD HERO */}
-      <section className="mx-auto max-w-7xl px-4 pb-12 pt-6 sm:px-6 lg:pt-10">
-        <CinematicScenePlayer
+    <div className="relative pb-24 md:pb-10">
+      {/* CINEMATIC ANIME SPLIT-WORLD HERO */}
+      <section className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:pt-10">
+        <AnimeScenePlayer
           scene={CURATED_SCENE_LIBRARY["hero-crossroads"]}
           alt={
             locale === "bn"
-              ? "বাংলাদেশের গ্রাম ও আধুনিক ঢাকা শহরের সমান্তরাল পথের দৃশ্য"
-              : "A traveler standing between a golden Bangladeshi village and twilight Dhaka skyline"
+              ? "বাংলাদেশের গ্রাম ও আধুনিক ঢাকা শহরের সমান্তরাল পথের অ্যানিমে দৃশ্য"
+              : "A young Bangladeshi traveler standing between a golden village sunset and twilight modern Dhaka skyline"
           }
           minHeightClass="min-h-[470px] sm:min-h-[540px]"
         >
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-200/95">
+            <p className="text-xs font-semibold uppercase tracking-[0.26em] text-amber-200/95">
               {copy.tagline}
             </p>
             <h1 className="font-display mt-3 text-4xl font-semibold leading-tight text-white sm:text-6xl">
               {locale === "en" ? (
                 <>
-                  What if your life had taken a{" "}
-                  <span className="italic" style={{ color: "#F5C478" }}>
-                    different path?
+                  What if you chose{" "}
+                  <span className="italic" style={{ color: "#F2C879" }}>
+                    differently?
                   </span>
                 </>
               ) : (
                 <>
                   জীবনটা{" "}
-                  <span className="italic" style={{ color: "#F5C478" }}>
+                  <span className="italic" style={{ color: "#F2C879" }}>
                     অন্য পথে
                   </span>{" "}
                   গেলে কেমন হতো?
@@ -153,113 +95,139 @@ export default function LandingPage() {
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-200/95 sm:text-base">
               {locale === "bn"
-                ? "৫–১০ মিনিটের একটি অ্যানিমেটেড ইন্টারেক্টিভ গল্পে পা রাখুন—বাংলা, English বা Banglish-এ আপনার সিদ্ধান্তেই বদলে যাবে প্রতিটি দৃশ্য।"
-                : "Step into a 5–10 minute personalized animated short film set in Bangladesh. Speak in Bengali, English, or Banglish—every decision reshapes the story."}
+                ? "আপনার জীবন—একটি ইন্টারেক্টিভ অ্যানিমে চলচ্চিত্রের মতো। বাংলা, English বা Banglish-এ নিজের সিদ্ধান্তেই বদলে যাবে প্রতিটি অধ্যায়।"
+                : "Your life, reimagined as an interactive anime movie. Speak in Bengali, English, or Banglish—every choice transforms the story."}
             </p>
 
+            {/* Primary & Secondary CTAs */}
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                disabled={starting}
-                onClick={() => void handleStart("REWRITE_PAST")}
+                disabled={Boolean(startingId)}
+                onClick={() => void handleStartIntro("REWRITE_PAST")}
                 className="btn-primary inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold shadow-xl sm:text-base"
                 data-testid="hero-primary-cta"
               >
                 <Film className="h-4 w-4" />
-                <span>{locale === "bn" ? "আমার সমান্তরাল গল্প শুরু করুন" : "Begin Your Parallel Story"}</span>
+                <span>{locale === "bn" ? "আমার সমান্তরাল জীবন দেখুন" : "Explore My Parallel Life"}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
 
               <button
                 type="button"
-                disabled={starting}
-                onClick={() => void handleStart("NEW_LIFE")}
+                disabled={Boolean(startingId)}
+                onClick={() => void handleStartIntro("NEW_LIFE")}
                 className="btn-gold-outline inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-medium text-white"
                 data-testid="hero-newlife-cta"
               >
-                <span>{locale === "bn" ? "নতুন কাল্পনিক জীবন" : "Start a New Life"}</span>
+                <span>{locale === "bn" ? "নতুন জীবন শুরু করুন" : "Start a New Life"}</span>
               </button>
 
               {auth.universeCount > 0 && (
                 <Link
                   href="/app/universes"
-                  className="inline-flex items-center gap-2 rounded-full border border-teal-400/50 bg-teal-950/60 px-5 py-3.5 text-sm font-medium text-teal-100 hover:bg-teal-900/70"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#7292CE]/60 bg-[#10111D]/70 px-5 py-3.5 text-sm font-medium text-slate-100 hover:bg-[#211A35]"
                 >
                   <span>{locale === "bn" ? "আমার যাত্রা চালিয়ে যান" : "Continue My Journey"}</span>
                 </Link>
               )}
             </div>
           </div>
-        </CinematicScenePlayer>
+        </AnimeScenePlayer>
 
         <p className="mt-4 text-center text-xs" style={{ color: "var(--text-muted)" }}>
           {copy.disclaimerShort}
         </p>
       </section>
 
-      {/* THREE SIMPLE EXPERIENCE MODES */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="mb-8 flex items-center justify-center gap-4 text-center">
-          <span className="h-px w-12 sm:w-20" style={{ backgroundColor: "var(--border)" }} />
-          <h2 className="font-display text-2xl font-semibold sm:text-4xl">
-            {locale === "bn" ? "তিনটি অভিজ্ঞতার একটি বেছে নিন" : "Choose your story"}
-          </h2>
-          <span className="h-px w-12 sm:w-20" style={{ backgroundColor: "var(--border)" }} />
+      {/* THREE JOURNEY MODES + LENGTH SELECTOR */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        <div className="mb-6 flex flex-col items-center justify-between gap-4 sm:flex-row">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#7292CE" }}>
+              {locale === "bn" ? "যাত্রার ধরন ও দৈর্ঘ্য" : "Journey Mode & Length"}
+            </p>
+            <h2 className="font-display mt-1 text-2xl font-semibold sm:text-4xl">
+              {locale === "bn" ? "আপনার গল্পের শুরু বেছে নিন" : "Choose your starting path"}
+            </h2>
+          </div>
+
+          {/* Quick / Full / Deep Length Picker */}
+          <div className="flex flex-wrap items-center gap-2 rounded-full border p-1" style={{ borderColor: "var(--border-subtle)" }}>
+            {(["quick", "full", "deep"] as JourneyLengthKey[]).map((key) => {
+              const meta = JOURNEY_LENGTHS[key];
+              const active = journeyLength === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setJourneyLength(key)}
+                  className="rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
+                  style={{
+                    backgroundColor: active ? "rgba(139,92,246,0.28)" : "transparent",
+                    color: active ? "#F2C879" : "var(--text-muted)",
+                  }}
+                >
+                  {locale === "bn" ? meta.labelBn : `${meta.beats} choices (${meta.minutesEn})`}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-3">
           {[
             {
               mode: "REWRITE_PAST" as const,
               img: "/images/art/mode-memories.jpg",
               titleEn: "Rewrite My Past",
               titleBn: "অতীত নতুন করে লিখি",
-              descEn: "Return to an earlier crossroads—village school, coding, subject choice, or a childhood dream—and watch a different life unfold.",
-              descBn: "শৈশব বা ছাত্রজীবনের কোনো এক সিদ্ধান্ত বদলে দেখুন—অন্য পথে গেলে গল্পটা কেমন হতো।",
+              descEn: "Change an earlier turning point—village school, coding, subject choice, or a childhood dream.",
+              descBn: "শৈশব বা ছাত্রজীবনের কোনো এক সিদ্ধান্ত বদলে ভিন্ন গল্প দেখুন।",
             },
             {
               mode: "SIMULATE_FUTURE" as const,
               img: "/images/art/chapter-career.jpg",
               titleEn: "Explore My Future",
               titleBn: "ভবিষ্যতের সম্ভাবনা দেখি",
-              descEn: "Step forward from where you are today across meaningful turning points over the coming decades.",
-              descBn: "আপনার বর্তমান অবস্থান থেকে আগামী বছরগুলোর কাল্পনিক সম্ভাবনা আর সিদ্ধান্তের গল্প দেখুন।",
+              descEn: "Step forward from today into fictional decades of career, love, travel, and family.",
+              descBn: "বর্তমান অবস্থান থেকে আগামী বছরগুলোর কাল্পনিক সম্ভাবনা দেখুন।",
             },
             {
               mode: "NEW_LIFE" as const,
               img: "/images/art/mode-abroad.jpg",
               titleEn: "Start a New Life",
-              titleBn: "নতুন একটি জীবন শুরু করি",
-              descEn: "Create an original fictional character anywhere in Bangladesh and live an interactive short film from childhood to legacy.",
-              descBn: "বাংলাদেশের যেকোনো প্রান্তে সম্পূর্ণ নতুন এক কাল্পনিক চরিত্র নিয়ে জীবনের চলচ্চিত্র খেলুন।",
+              titleBn: "নতুন জীবন শুরু করি",
+              descEn: "Create a brand-new original anime Bangladeshi character and live from childhood to legacy.",
+              descBn: "নতুন কাল্পনিক চরিত্র নিয়ে শৈশব থেকে অবসর পর্যন্ত খেলুন।",
             },
-          ].map((card) => (
+          ].map((m) => (
             <button
-              key={card.mode}
+              key={m.mode}
               type="button"
-              onClick={() => void handleStart(card.mode)}
-              className="surface-gold-border group flex flex-col overflow-hidden rounded-3xl text-left transition-transform hover:-translate-y-1.5"
+              onClick={() => void handleStartIntro(m.mode)}
+              className="surface-gold-border group flex flex-col overflow-hidden rounded-3xl text-left transition-transform hover:-translate-y-1"
             >
-              <div className="relative h-48 w-full overflow-hidden">
+              <div className="relative h-44 w-full overflow-hidden">
                 <img
-                  src={card.img}
-                  alt={locale === "bn" ? card.titleBn : card.titleEn}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  src={m.img}
+                  alt={locale === "bn" ? m.titleBn : m.titleEn}
+                  className="anime-art-grade h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#141322]/95 via-[#141322]/25 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#10111D]/95 via-[#10111D]/30 to-transparent" />
               </div>
-              <div className="flex flex-1 flex-col justify-between p-6">
+              <div className="flex flex-1 flex-col justify-between p-5">
                 <div>
                   <h3 className="font-display text-2xl font-semibold">
-                    {locale === "bn" ? card.titleBn : card.titleEn}
+                    {locale === "bn" ? m.titleBn : m.titleEn}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
-                    {locale === "bn" ? card.descBn : card.descEn}
+                  <p className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                    {locale === "bn" ? m.descBn : m.descEn}
                   </p>
                 </div>
-                <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--accent-gold)" }}>
-                  <span>{locale === "bn" ? "অ্যাকাউন্ট ছাড়াই শুরু করুন" : "Start instantly — no account needed"}</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold" style={{ color: "#F2C879" }}>
+                  <span>{locale === "bn" ? "শুরু করুন" : "Begin"}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </div>
             </button>
@@ -267,130 +235,128 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* INTERACTIVE PREVIEW: ACTUAL LIFE VS PARALLEL LIFE */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      {/* 10 TRENDING "WHAT IF" SCENARIOS (1-Click Launch!) */}
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent-teal)" }}>
-              {locale === "bn" ? "একটি সিদ্ধান্তের প্রতিধ্বনি" : "One Choice, Two Worlds"}
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#F2C879" }}>
+              {locale === "bn" ? "জনপ্রিয় 'যদি এমন হতো?' দৃশ্যকল্প" : "Trending What If Scenarios"}
             </p>
             <h2 className="font-display mt-1 text-2xl font-semibold sm:text-4xl">
-              {locale === "bn" ? "দেখুন কীভাবে একটি মুহূর্ত দুটি গল্প তৈরি করে" : "See how a single crossroads splits the story"}
+              {locale === "bn" ? "যেকোনো একটি গল্পে সরাসরি প্রবেশ করুন" : "Jump straight into a story—no long form needed"}
             </h2>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {SAMPLES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSampleId(s.id)}
-                className="rounded-full border px-4 py-2 text-xs font-medium transition-colors"
-                style={{
-                  borderColor: s.id === activeSample.id ? "var(--accent-gold)" : "var(--border-subtle)",
-                  backgroundColor: s.id === activeSample.id ? "rgba(139, 92, 246, 0.22)" : "var(--surface)",
-                }}
-              >
-                {locale === "bn" ? s.labelBn : s.labelEn}
-              </button>
-            ))}
+            <button
+              type="button"
+              disabled={Boolean(startingId)}
+              onClick={() => void handleQuickLaunchScenario(dailyScenario.id)}
+              className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium"
+              style={{ borderColor: "var(--border)", color: "#F2C879" }}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              <span>{locale === "bn" ? "আজকের বিশেষ গল্প" : "Daily What If"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(startingId)}
+              onClick={() => void handleQuickLaunchScenario(getSurpriseScenario().id)}
+              className="btn-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+              data-testid="surprise-me-btn"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+              <span>{locale === "bn" ? "সারপ্রাইজ মি" : "Surprise Me"}</span>
+            </button>
           </div>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="surface-card rounded-3xl p-6 sm:p-8">
-            <h3 className="font-display text-2xl font-semibold">
-              {locale === "bn" ? "পরিচিত জীবনরেখা" : "Actual Life"}
-            </h3>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-              {locale === "bn" ? "মূল পথটি যেমন ছিল।" : "The familiar path preserved intact."}
-            </p>
-            <ul className="mt-5 space-y-3.5">
-              {(locale === "bn" ? activeSample.actualBn : activeSample.actualEn).map((line, idx) => (
-                <li key={idx} className="flex items-center gap-3 text-sm">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--accent-primary)" }} />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="surface-gold-border rounded-3xl p-6 sm:p-8">
-            <h3 className="font-display text-2xl font-semibold" style={{ color: "var(--accent-gold)" }}>
-              {locale === "bn" ? "সমান্তরাল জীবন" : "Parallel Life"}
-            </h3>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-              {locale === "bn" ? "ভিন্ন একটি সিদ্ধান্তে গড়ে ওঠা কাল্পনিক গল্প।" : "An imaginative fictional world shaped by another choice."}
-            </p>
-            <ul className="mt-5 space-y-3.5">
-              {(locale === "bn" ? activeSample.parallelBn : activeSample.parallelEn).map((line, idx) => (
-                <li key={idx} className="flex items-center gap-3 text-sm">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--accent-gold)" }} />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* SIMPLE 4-STEP CINEMATIC JOURNEY */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              icon: Compass,
-              titleEn: "1. Short Chat Intro",
-              titleBn: "১. ছোট্ট পরিচিতি",
-              descEn: "Answer 5–7 natural questions in Bangla, English, or Banglish like “Choto belay grame boro hoici”.",
-              descBn: "বাংলা, English বা Banglish-এ মাত্র ৫–৭টি সহজ প্রশ্নের উত্তর দিন।",
-            },
-            {
-              icon: Film,
-              titleEn: "2. Animated Story Scenes",
-              titleBn: "২. অ্যানিমেটেড গল্পের দৃশ্য",
-              descEn: "Live through 10+ atmospheric Bangladeshi scenes with rain, sunlight, clouds, and optional custom decisions.",
-              descBn: "বৃষ্টি, রোদ আর চেনা পরিবেশের ১০+ সিনেমাটিক দৃশ্যে নিজের সিদ্ধান্ত নিন।",
-            },
-            {
-              icon: Clock,
-              titleEn: "3. Branch Any Turning Point",
-              titleBn: "৩. যেকোনো বাঁকে ফিরে যান",
-              descEn: "Return to any earlier decision anytime to explore another branch without changing your original story.",
-              descBn: "মূল গল্প অক্ষত রেখে যেকোনো পুরোনো সিদ্ধান্ত থেকে নতুন শাখা খুলুন।",
-            },
-            {
-              icon: Share2,
-              titleEn: "4. Final Life Reveal Poster",
-              titleBn: "৪. সিনেমাটিক ফাইনাল পোস্টার",
-              descEn: "Watch a 5-scene animated ending and download high-res Bangla/English posters for Instagram & Facebook.",
-              descBn: "৫ দৃশ্যের অ্যানিমেটেড সমাপ্তি দেখুন আর ইনস্টাগ্রাম/ফেসবুকের জন্য পোস্টার ডাউনলোড করুন।",
-            },
-          ].map((step, i) => {
-            const Icon = step.icon;
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {TRENDING_SCENARIOS.map((sc, idx) => {
+            const art = CURATED_SCENE_LIBRARY[sc.sceneKey] || CURATED_SCENE_LIBRARY["hero-crossroads"];
+            const busy = startingId === sc.id;
             return (
-              <div key={i} className="surface-card rounded-2xl p-6">
-                <Icon className="h-5 w-5" style={{ color: "var(--accent-gold)" }} />
-                <h3 className="mt-3 text-base font-semibold">
-                  {locale === "bn" ? step.titleBn : step.titleEn}
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
-                  {locale === "bn" ? step.descBn : step.descEn}
-                </p>
-              </div>
+              <button
+                key={sc.id}
+                type="button"
+                disabled={Boolean(startingId)}
+                onClick={() => void handleQuickLaunchScenario(sc.id)}
+                className="surface-card group flex flex-col overflow-hidden rounded-2xl text-left transition-all hover:-translate-y-1 hover:border-[#F2C879]/50"
+                data-testid={`trending-scenario-${idx}`}
+              >
+                <div className="relative h-28 w-full overflow-hidden">
+                  <img
+                    src={art.imagePath}
+                    alt={locale === "bn" ? sc.titleBn : sc.titleEn}
+                    className="anime-art-grade h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#10111D]/90 to-transparent" />
+                  <span
+                    className="absolute bottom-2 left-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] uppercase tracking-wider backdrop-blur-sm"
+                    style={{ color: sc.accentColor }}
+                  >
+                    {sc.edition}
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col justify-between p-3.5">
+                  <h3 className="font-display text-base font-semibold leading-snug">
+                    {locale === "bn" ? sc.titleBn : sc.titleEn}
+                  </h3>
+                  <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: "#7292CE" }}>
+                    <Sparkles className="h-3 w-3" />
+                    <span>{busy ? "Opening..." : locale === "bn" ? "সরাসরি খেলুন" : "Play Now"}</span>
+                  </p>
+                </div>
+              </button>
             );
           })}
         </div>
+      </section>
 
-        <div className="mt-10 text-center">
-          <button
-            type="button"
-            onClick={() => void handleStart("REWRITE_PAST")}
-            className="btn-primary inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-semibold shadow-lg"
-          >
-            <Sparkles className="h-4 w-4" />
-            <span>{locale === "bn" ? "৫ মিনিটের যাত্রা শুরু করুন" : "Start Your 5-Minute Parallel Film"}</span>
-          </button>
+      {/* FLASHBACK MODE — NOSTALGIA EDITION */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        <div className="surface-gold-border rounded-3xl p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest" style={{ color: "#F2C879" }}>
+                <History className="h-3.5 w-3.5" />
+                <span>{locale === "bn" ? "ফ্ল্যাশব্যাক মোড — নস্টালজিয়া এডিশন" : "Flashback Mode — Nostalgia Edition"}</span>
+              </p>
+              <h2 className="font-display mt-1 text-2xl font-semibold sm:text-3xl">
+                {locale === "bn" ? "শৈশবের সেই সোনালি দিনগুলোতে ফিরে যান" : "Revisit a Bangladeshi childhood memory"}
+              </h2>
+            </div>
+            <Link href="/explore" className="text-xs font-medium hover:underline" style={{ color: "#7292CE" }}>
+              {locale === "bn" ? "অন্যান্য গল্প দেখুন →" : "Explore community endings →"}
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {FLASHBACK_MEMORIES.map((mem) => {
+              const art = CURATED_SCENE_LIBRARY[mem.sceneKey] || CURATED_SCENE_LIBRARY["chapter-childhood"];
+              return (
+                <button
+                  key={mem.id}
+                  type="button"
+                  onClick={() => void handleQuickLaunchScenario("return-to-childhood")}
+                  className="group overflow-hidden rounded-2xl border bg-[#10111D]/50 text-left transition-colors hover:border-[#F2C879]/60"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  <img
+                    src={art.imagePath}
+                    alt={locale === "bn" ? mem.titleBn : mem.titleEn}
+                    className="anime-art-grade h-24 w-full object-cover"
+                  />
+                  <div className="p-3">
+                    <p className="text-xs font-semibold">{locale === "bn" ? mem.titleBn : mem.titleEn}</p>
+                    <p className="mt-1 line-clamp-2 text-[11px] opacity-75">
+                      {locale === "bn" ? mem.memoryBn : mem.memoryEn}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
     </div>

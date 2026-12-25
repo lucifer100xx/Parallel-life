@@ -86,8 +86,16 @@ const BANGLISH_MARKERS = [
   "byabsha",
   "bebsha",
   "chakri",
-  "shohor",
-  "mofossol",
+  "kortam",
+  "hoito",
+  "kmn",
+  "kemon",
+  "suru",
+  "shuru",
+  "onno",
+  "nile",
+  "university",
+  "varsity",
 ];
 
 export function normalizeDigits(raw: string): string {
@@ -262,6 +270,7 @@ const DREAM_AND_DECISION_RULES: ConceptRule[] = [
     interests: ["education"],
     tags: ["education_pivot", "university", "subject_change"],
     patterns: [
+      /\bonno\s+subject/i,
       /\bsubject\b/i,
       /\bscience\b/i,
       /\bcommerce\b/i,
@@ -446,7 +455,7 @@ export function parseBanglishInput(
     }
   } else if (field === "alternate_decision" || field === "custom_choice") {
     if (primaryConcept) {
-      const earlyHint = /\b(age\s*theke|early|earlier|choto|school|আগে|ছোটবেলা)\b/i.test(text);
+      const earlyHint = /\b(age\s*theke|\bage\b|early|earlier|choto|school|suru\s*kortam|shuru\s*kortam|আগে|ছোটবেলা)\b/i.test(text);
       normalizedMeaningEn = earlyHint
         ? `Explore ${primaryConcept.labelEn} earlier in life`
         : `Explore ${primaryConcept.labelEn}`;

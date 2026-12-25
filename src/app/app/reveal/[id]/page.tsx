@@ -15,6 +15,7 @@ import {
 import { useApp } from "@/components/providers/AppProvider";
 import { CinematicScenePlayer } from "@/components/cinema/CinematicScenePlayer";
 import { CompositeLifeArtwork } from "@/components/cinema/CompositeLifeArtwork";
+import { UniverseLetterCard } from "@/components/anime/UniverseLetterCard";
 import {
   CURATED_SCENE_LIBRARY,
   pickCompositeRevealScenes,
@@ -371,12 +372,12 @@ export default function FinalLifeRevealPage() {
                 {reveal.reflection}
               </p>
 
-              <div className="rounded-2xl border p-4 text-xs leading-relaxed" style={{ borderColor: "var(--border-subtle)" }}>
-                <p className="font-semibold uppercase tracking-wider" style={{ color: "var(--accent-gold)" }}>
-                  {locale === "bn" ? "সমান্তরাল আমির চিঠি" : "A Note From Your Parallel Self"}
-                </p>
-                <p className="mt-2 whitespace-pre-line opacity-90">{reveal.futureLetter}</p>
-              </div>
+              <UniverseLetterCard
+                characterName={reveal.characterName}
+                universeName={reveal.universeName}
+                letterText={reveal.futureLetter}
+                locale={locale}
+              />
             </div>
 
             <div className="flex flex-col justify-between space-y-4 md:col-span-5">

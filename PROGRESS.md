@@ -1,30 +1,29 @@
 # PROGRESS.md — ParallelLife Development Progress
 
 ## Current Phase
-v2.0 Major Product Redesign — All 8 Phases Completed & Verified
+v3.0.0 — Cinematic Anime Edition (Completed & Verified)
 
-## Completed Features (v2.0 Cinematic Interactive Short-Film Redesign)
-- [x] **Phase 1 — Simplified Navigation & Structure**: Streamlined header (`New Story`, `My Journeys`, `Explore`, `Share Studio`) and 4-tab mobile bottom bar; removed cluttered dashboards/productivity menus from the core storytelling path while keeping existing backend, auth, security, and secondary routes intact.
-- [x] **Phase 2 — Conversational Onboarding & Automatic Banglish NLU**: Replaced multi-field forms with a calm 7-question conversational intro (`/app/create`) backed by `src/domain/nlu/banglish.ts` + `src/lib/nlu-service.ts` + `POST /api/nlu/parse`. Understands Bengali, English, Banglish (`"Choto belay grame boro hoici"`, `"Amar iccha chilo pilot hoite"`, `"Age theke coding sikha uchit chilo"`), mixed code-switching, typos, age parsing, clarification prompts for genuinely ambiguous inputs, anonymous characters, and independent story output language (`বাংলা` / `English` / `Banglish`).
-- [x] **Phase 3 — Cinematic Scene Player & Curated Visual Library**: Built `src/domain/scenes/catalog.ts` and reusable layered `CinematicScenePlayer` (`src/components/cinema/CinematicScenePlayer.tsx`) with Ken-Burns camera zoom/pan, pointer parallax, lightweight HTML5 Canvas atmospheric effects (rain, floating sunlight dust, clouds, morning fog, drifting leaves, evening city bokeh), pause/reduced-motion/skip controls, and optional procedural Web Audio soundscape (`src/lib/ambient-audio.ts`, muted by default).
-- [x] **Phase 4 — Dynamic Contextual Story Engine & Custom Decisions**: Implemented `src/lib/story-director.ts` and `/api/universes/[id]/custom-decision` with 10–12 beat 5–10 minute movie arcs, meaningful age jumps, personalized opening scenes, `"Write your own decision"` in Bengali/English/Banglish with safety validation & clarification, personalized Consequence Scenes with realistic trade-offs, and skippable time-jump transitions (`"Four years later..." / "চার বছর কেটে গেল..."`).
-- [x] **Phase 5 — Simple Branching & Persistent Story State**: Added clean Decision History drawer inside the story player to review past decisions and start independent alternate branches without modifying the original timeline.
-- [x] **Phase 6 — Animated 5-Scene Final Life Reveal & Composite Artwork**: Rebuilt `/app/reveal/[id]` as a skippable, replayable 5-scene animated closing film (*Where It All Began → The Decision That Changed the Story → Your Journey → Another Version of You → Final Personalized Poster*) featuring live panoramic `CompositeLifeArtwork` stitching the user's childhood, turning-point, and adult horizon scenes together.
-- [x] **Phase 7 — Upgraded Share Studio (PNG + Animated WebM Export)**: Added multi-world composite poster support and browser-supported animated WebM video export (`renderAnimatedRecapWebmBlob`) alongside exact-dimension PNG downloads (`1080×1920`, `1080×1350`, `1080×1080`, `1920×1080`) with native Bengali font shaping and opt-in sanitized public sharing.
-- [x] **Phase 8 — Full Verification**: Verified typecheck, ESLint (0 errors, 0 warnings), 353 validated bilingual events, 21 Vitest unit/Banglish/integration/security tests, production build (58 routes), Playwright desktop (`1440×900`) & mobile (`390×844`) E2E tests, and direct visual screenshot inspection.
+## Completed Features (v3.0.0 Cinematic Anime Edition)
+- [x] **Anime Design System Palette (`src/app/globals.css`)**: Upgraded Midnight theme to exact Cinematic Anime palette — Midnight Navy (`#10111D`), Dark Purple (`#211A35`), Violet (`#8B5CF6`), Golden Amber (`#F2C879`), Muted Blue (`#7292CE`) — plus `.anime-art-grade`, breathing, blinking, hair-sway, and ripple keyframes.
+- [x] **Landing Page (`src/app/page.tsx`)**: Hero headline `"What if you chose differently?"` / `"জীবনটা অন্য পথে গেলে কেমন হতো?"`, primary CTAs (*Explore My Parallel Life*, *Start a New Life*, *Continue My Journey*), 3 Journey Modes + 3 Journey Lengths (`Quick: 5`, `Full: 12`, `Deep: 20`), **10 Trending "What If" Scenario Cards** with 1-click launch (`POST /api/scenarios/start`), **Daily What If**, **Surprise Me**, and **Flashback Mode (Nostalgia Edition)**.
+- [x] **Personalized Anime Character System (`src/domain/character/appearance.ts`, `src/components/anime/AnimeCharacter.tsx`)**: Layered SVG Bangladeshi character evolving naturally across `child`, `teen`, `adult`, and `elder` stages with consistent skin tone, hair color, clothing styles, subtle breathing, blinking, and hair sway.
+- [x] **AnimeScenePlayer (`src/components/cinema/CinematicScenePlayer.tsx`)**: Re-exported as `AnimeScenePlayer` with anime color grading, Ken-Burns zoom/pan, pointer parallax, Canvas atmospheric particles (rain, sunlit dust, clouds, mist/fog, leaves, city fireflies), pause/reduced-motion/skip controls, optional muted-by-default procedural Web Audio soundscapes, and optional `AnimeCharacter` stage overlay.
+- [x] **Upgraded Banglish NLU (`src/domain/nlu/banglish.ts`)**: Expanded informal Bangladeshi Banglish expressions (`kortam`, `hoito`, `kmn`, `suru`, `onno subject`, `university`, `varsity`) while keeping deterministic rule-based fallback (`AI_PROVIDER="none"`) and clarification prompts.
+- [x] **Interactive Anime Story Player (`src/app/app/story/[id]/page.tsx`)**: Added subtitle-style **TypewriterSubtitle** narration with instant click-to-reveal and age-evolving `AnimeCharacter` stage overlay.
+- [x] **Letter From Another Universe (`src/components/anime/UniverseLetterCard.tsx`, `src/app/app/reveal/[id]/page.tsx`)**: Anime-inspired stationery card integrated into Scene 5 of the Final Life Reveal with standalone downloadable `.txt` letter export.
 
 ## Known Limitations
-- Local Docker CLI/daemon is not installed on this Windows host; production `Dockerfile` and `docker-compose.yml` remain ready for Docker hosts.
-- External AI providers (`AI_PROVIDER`, `AI_API_KEY`) and Google OAuth are optional and gracefully fall back to the deterministic Banglish NLU & curated story director when unconfigured.
+- External AI image generation (`gemini-nano-banana-3`) returned HTTP 503 capacity error during this run, so scenes use the existing curated painterly Bangladeshi artwork library enhanced with anime color grading, layered particles, and our original SVG `AnimeCharacter` overlay.
+- Local PostgreSQL daemon stops when the container/host restarts; start locally with `npm run dev` (or `npm.cmd run dev` in PowerShell).
 
-## Tests Executed & Actual Results (v2.0.1 Localhost Reliability Fix)
-1. `npm run db:start` (`scripts/ensure-local-db.mjs`): **PASS** (auto-starts `.pgdata` PostgreSQL 18 on `127.0.0.1:55432` and confirms `pg_isready` in <2s)
-2. `npm run db:migrate`: **PASS** (0 pending migrations)
-3. `npm run typecheck`: **PASS** (0 errors)
-4. `npm run lint`: **PASS** (0 errors, 0 warnings)
-5. `npm run test` (Vitest): **PASS** (21/21 passed — `banglish.test.ts` 6/6, `simulation.test.ts` 10/10, `lifecycle.test.ts` 2/2, `security.test.ts` 3/3)
-6. `npm run build`: **PASS** (58/58 routes compiled cleanly)
-7. `npm run test:e2e` (Playwright Desktop `1440×900` + Mobile `390×844` with `AI_PROVIDER="none"` and zero AI API key): **PASS** (4/4 passed in 21.2s — verified simulated transient failure preservation & Retry recovery, long Banglish dream input, all 10 story beats including Bangla & Banglish custom decisions, automatic redirect to 5-scene animated Final Life Reveal, PNG card download, zero page errors, zero real 5xx errors, and zero horizontal overflow)
+## Tests Executed & Actual Results (v3.0.0)
+1. `npm run typecheck`: **PASS** (0 errors)
+2. `npm run lint`: **PASS** (0 errors, 0 warnings)
+3. `npm run validate:events`: **PASS** (353 events across 8 chapters; 0 errors, 0 warnings)
+4. `npm run test` (Vitest): **PASS** (21/21 passed — `banglish.test.ts` 6/6, `simulation.test.ts` 10/10, `lifecycle.test.ts` 2/2, `security.test.ts` 3/3)
+5. `npm run build`: **PASS** (59/59 App Router pages & API routes compiled cleanly)
+6. `npm run test:e2e` (Playwright Chromium Desktop `1440×900` + Mobile `390×844`, `AI_PROVIDER="none"`): **PASS** (4/4 passed in 22.4s — verified Anime Edition hero & 10 Trending Scenarios, onboarding error preservation + Retry, all 10 story beats with Bangla & Banglish custom decisions, 5-scene Final Life Reveal, PNG download, zero page errors, zero unexpected 5xx, zero horizontal overflow)
+7. Visual screenshot inspection: **PASS** (`v3-anime-landing-desktop.png`, `v3-anime-landing-mobile.png`, `v3-anime-story-scene.png` reviewed directly)
 
 ## Build Status
-**GREEN** — Ready for release `v2.0.0`.
+**GREEN** — Committed and tagged `v3.0.0`.

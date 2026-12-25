@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## [3.0.0] - 2026-12-25
+### Added & Changed — Cinematic Anime Edition
+- Applied exact Cinematic Anime palette (`#10111D`, `#211A35`, `#8B5CF6`, `#F2C879`, `#7292CE`) with anime color grading and subtle character/environment keyframes.
+- Added **10 Trending "What If" Scenario Cards** (`src/domain/scenarios/catalog.ts`, `POST /api/scenarios/start`), **Daily What If**, **Surprise Me**, **Flashback Mode (Nostalgia Edition)**, and **Journey Lengths** (*Quick: 5*, *Full: 12*, *Deep: 20*).
+- Added **Personalized Anime Character System** (`src/domain/character/appearance.ts`, `src/components/anime/AnimeCharacter.tsx`) evolving naturally across childhood, teen, adult, and elder stages with subtle breathing, blinking, and hair sway.
+- Added **TypewriterSubtitle** narration (click to reveal instantly) in Story Player and downloadable anime stationery **Letter From Another Universe** (`src/components/anime/UniverseLetterCard.tsx`) in Final Life Reveal.
+- Expanded Banglish NLU patterns (`kortam`, `hoito`, `kmn`, `suru`, `onno subject`).
+- Verified 59-route production build, 21 Vitest tests, 353 bilingual events, and full Desktop & Mobile Playwright E2E suite without paid AI APIs.
+
 ## [2.0.0] - 2026-12-25
 ### Changed — Major Product Redesign (Cinematic Interactive Short-Film Experience)
 - Simplified primary navigation and landing page around 3 core story modes (*Rewrite My Past*, *Explore My Future*, *Start a New Life*) with zero dashboard clutter.

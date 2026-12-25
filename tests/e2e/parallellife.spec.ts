@@ -49,13 +49,17 @@ test.describe("ParallelLife Localhost Full-Journey & Resilience E2E", () => {
       }
     });
 
-    // 1. Cinematic Landing Page
+    // 1. Cinematic Anime Landing Page
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("different path");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("What if you chose differently?");
+    await expect(page.getByTestId("trending-scenario-9")).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2
     );
     expect(overflow).toBe(false);
+    await page.screenshot({
+      path: path.join(visualDir, isMobile ? "v3-anime-landing-mobile.png" : "v3-anime-landing-desktop.png"),
+    });
 
     // 2. Guest Start -> Conversational Banglish Onboarding (including long sentence!)
     await page.getByTestId("hero-primary-cta").click();
@@ -115,6 +119,9 @@ test.describe("ParallelLife Localhost Full-Journey & Resilience E2E", () => {
     // 4. Verify Scene 1 reflects "A Bangladeshi Village" + Pilot + Coding
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Wings", { timeout: 20000 });
     await expect(page.getByText("A Bangladeshi Village", { exact: true })).toBeVisible();
+    if (!isMobile) {
+      await page.screenshot({ path: path.join(visualDir, "v3-anime-story-scene.png") });
+    }
 
     // 5. Play through ALL 10 beats (preset + Banglish custom + Bangla custom + English custom) to completion!
     for (let beat = 0; beat < 10; beat++) {
