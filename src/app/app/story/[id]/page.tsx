@@ -50,6 +50,8 @@ export default function CinematicStoryPlayerPage() {
   const [customText, setCustomText] = useState("");
   const [clarification, setClarification] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [lastAttempt, setLastAttempt] = useState<{ choiceId?: string; customText?: string } | null>(null);
 
   // Personalized Consequence Scene & Time Transition states
   const [consequence, setConsequence] = useState<{
@@ -76,10 +78,11 @@ export default function CinematicStoryPlayerPage() {
 
   const loadState = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch(`/api/universes/${params.id}/custom-decision`, { cache: "no-store" });
-      const json = await res.json();
-      if (json.ok) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
         setUniverse(json.data.universe);
         setMeta(json.data.meta);
         setScene(json.data.scene);
@@ -87,7 +90,14 @@ export default function CinematicStoryPlayerPage() {
         if (json.data.meta?.storyOutputLanguage) {
           setStoryLang(json.data.meta.storyOutputLanguage);
         }
+      } else {
+        setLoadError(
+          json?.error?.message ||
+            "Could not load this story scene right now. Please click Retry."
+        );
       }
+    } catch {
+      setLoadError("Unable to reach the ParallelLife server. Please check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -108,6 +118,7 @@ export default function CinematicStoryPlayerPage() {
     setBusy(true);
     setError(null);
     setClarification(null);
+    setLastAttempt({ choiceId, customText: customDecisionText });
 
     try {
       const res = await fetch(`/api/universes/${params.id}/custom-decision`, {
@@ -120,12 +131,12 @@ export default function CinematicStoryPlayerPage() {
           idempotencyKey: `${scene.code}_${choiceId || "custom"}_${crypto.randomUUID()}`,
         }),
       });
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
         setError(
-          storyLang === "bn" && json.error?.details?.messageBn
+          storyLang === "bn" && json?.error?.details?.messageBn
             ? json.error.details.messageBn
-            : json.error?.message || "Could not process decision."
+            : json?.error?.message || "Could not process your decision. Please click Retry."
         );
         return;
       }
@@ -144,8 +155,11 @@ export default function CinematicStoryPlayerPage() {
       ambientAudio.playTransitionChime();
       setCustomOpen(false);
       setCustomText("");
+      setLastAttempt(null);
       setConsequence(json.data.consequenceScene);
       setPendingNext(json.data.next);
+    } catch {
+      setError("Network error while saving your decision. Your input is still here—click Retry.");
     } finally {
       setBusy(false);
     }
@@ -222,10 +236,32 @@ export default function CinematicStoryPlayerPage() {
   if (!universe) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <p>Story not found.</p>
-        <Link href="/app/create" className="btn-primary mt-4 inline-flex rounded-full px-6 py-2.5 text-sm">
-          Start a New Story
-        </Link>
+        <div className="surface-gold-border rounded-3xl p-8">
+          <p className="font-display text-2xl font-semibold">
+            {loadError
+              ? storyLang === "bn"
+                ? "দৃশ্যটি লোড করা যায়নি"
+                : "Could Not Load Scene"
+              : "Story not found"}
+          </p>
+          <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
+            {loadError || "This parallel story could not be found or belongs to another session."}
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            {loadError && (
+              <button
+                type="button"
+                onClick={() => void loadState()}
+                className="btn-primary rounded-full px-6 py-2.5 text-sm font-semibold"
+              >
+                {storyLang === "bn" ? "আবার চেষ্টা করুন" : "Retry Loading Scene"}
+              </button>
+            )}
+            <Link href="/app/create" className="btn-gold-outline rounded-full px-6 py-2.5 text-sm">
+              {storyLang === "bn" ? "নতুন গল্প শুরু করুন" : "Start a New Story"}
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -401,8 +437,18 @@ export default function CinematicStoryPlayerPage() {
       {!consequence && scene && (
         <div className="mt-6 space-y-3">
           {error && (
-            <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-xs text-red-200">
-              {error}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-xs text-red-200" role="alert">
+              <span>{error}</span>
+              {lastAttempt && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void submitDecision(lastAttempt.choiceId, lastAttempt.customText)}
+                  className="rounded-full border border-red-300/40 bg-red-500/20 px-4 py-1 font-semibold text-white"
+                >
+                  {storyLang === "bn" ? "আবার চেষ্টা করুন" : "Retry"}
+                </button>
+              )}
             </div>
           )}
           {clarification && (

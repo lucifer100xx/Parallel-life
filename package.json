@@ -4,9 +4,13 @@
   "private": true,
   "description": "ParallelLife — One life. Infinite possibilities. Interactive Bangladeshi life simulation and alternate reality platform.",
   "scripts": {
+    "predev": "node scripts/ensure-local-db.mjs",
     "dev": "next dev",
     "build": "next build",
+    "prestart": "node scripts/ensure-local-db.mjs",
     "start": "next start",
+    "db:start": "node scripts/ensure-local-db.mjs",
+    "db:stop": "node scripts/stop-local-db.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

@@ -17,14 +17,14 @@ v2.0 Major Product Redesign — All 8 Phases Completed & Verified
 - Local Docker CLI/daemon is not installed on this Windows host; production `Dockerfile` and `docker-compose.yml` remain ready for Docker hosts.
 - External AI providers (`AI_PROVIDER`, `AI_API_KEY`) and Google OAuth are optional and gracefully fall back to the deterministic Banglish NLU & curated story director when unconfigured.
 
-## Tests Executed & Actual Results (v2.0)
-1. `npm run typecheck`: **PASS** (0 errors)
-2. `npm run lint`: **PASS** (0 errors, 0 warnings)
-3. `npm run validate:events`: **PASS** (353 events across 8 chapters; 0 errors, 0 warnings)
-4. `npm run test` (Vitest): **PASS** (21/21 passed — `banglish.test.ts` 6/6, `simulation.test.ts` 10/10, `lifecycle.test.ts` 2/2, `security.test.ts` 3/3)
-5. `npm run build`: **PASS** (58/58 routes compiled cleanly)
-6. `npm run test:e2e` (Playwright Desktop `1440×900` + Mobile `390×844`): **PASS** (4/4 passed — covering Banglish NLU API, conversational Banglish onboarding, personalized opening scene, custom Banglish decision, branching, 5-scene Final Reveal skip/replay, PNG download, public link visit, and zero horizontal overflow)
-7. Visual screenshot audit: **PASS** (`v2-landing-desktop.png`, `v2-landing-mobile.png`, `v2-intro-confirm.png`, `v2-story-scene.png`, `v2-final-reveal-poster.png`)
+## Tests Executed & Actual Results (v2.0.1 Localhost Reliability Fix)
+1. `npm run db:start` (`scripts/ensure-local-db.mjs`): **PASS** (auto-starts `.pgdata` PostgreSQL 18 on `127.0.0.1:55432` and confirms `pg_isready` in <2s)
+2. `npm run db:migrate`: **PASS** (0 pending migrations)
+3. `npm run typecheck`: **PASS** (0 errors)
+4. `npm run lint`: **PASS** (0 errors, 0 warnings)
+5. `npm run test` (Vitest): **PASS** (21/21 passed — `banglish.test.ts` 6/6, `simulation.test.ts` 10/10, `lifecycle.test.ts` 2/2, `security.test.ts` 3/3)
+6. `npm run build`: **PASS** (58/58 routes compiled cleanly)
+7. `npm run test:e2e` (Playwright Desktop `1440×900` + Mobile `390×844` with `AI_PROVIDER="none"` and zero AI API key): **PASS** (4/4 passed in 21.2s — verified simulated transient failure preservation & Retry recovery, long Banglish dream input, all 10 story beats including Bangla & Banglish custom decisions, automatic redirect to 5-scene animated Final Life Reveal, PNG card download, zero page errors, zero real 5xx errors, and zero horizontal overflow)
 
 ## Build Status
 **GREEN** — Ready for release `v2.0.0`.

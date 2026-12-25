@@ -534,6 +534,59 @@ export async function submitCinematicDecision(params: {
 
   const events = await loadPublishedEvents();
 
+  // Pre-load universe outside transaction so optional AI calls NEVER hold a DB transaction open!
+  const preUniverse = await prisma.universe.findUnique({
+    where: { id: params.universeId },
+    include: {
+      character: true,
+      lifeState: true,
+    },
+  });
+  if (!preUniverse || !preUniverse.lifeState) throw new Error("NOT_FOUND");
+  if (!isOwnedByActor(preUniverse, params.actor)) throw new Error("FORBIDDEN");
+
+  const preMeta = extractStoryMeta(preUniverse.lifeState.customAttributes, preUniverse.character);
+  const preNextBeatIndex = preMeta.beatIndex + 1;
+  const preScheduledNextAge =
+    preMeta.ageSchedule[preNextBeatIndex] ?? Math.min(82, preUniverse.currentAge + 3);
+  const preNextAge = Math.max(preUniverse.currentAge + 1, preScheduledNextAge);
+  const matchedCatalogEvent = events.find((e) => e.code === params.sceneCode);
+
+  let precomputedConsequence: {
+    consequenceEn: string;
+    consequenceBn: string;
+    consequenceBanglish: string;
+    newFact: string;
+    usedAi: boolean;
+  } | null = null;
+
+  if (isCustom || !matchedCatalogEvent || !params.choiceId) {
+    const opening = buildPersonalizedOpeningScene(
+      preUniverse.character.name,
+      preUniverse.character.birthYear,
+      preUniverse.currentLocation,
+      preMeta
+    );
+    const openingChoice = opening.choices.find((c) => c.id === params.choiceId);
+    const decisionText = isCustom
+      ? params.customDecisionText!.trim()
+      : openingChoice?.labelEn || "Chose a new direction";
+    const decisionBn = isCustom
+      ? params.customDecisionText!.trim()
+      : openingChoice?.labelBn || "নতুন পথে এগিয়ে যাওয়া";
+
+    precomputedConsequence = await generateContextualConsequence({
+      characterName: preUniverse.character.name,
+      age: preUniverse.currentAge,
+      nextAge: preNextAge,
+      location: preUniverse.currentLocation,
+      decisionText,
+      normalizedMeaningEn: customParsed?.normalizedMeaningEn || decisionText,
+      normalizedMeaningBn: customParsed?.normalizedMeaningBn || decisionBn,
+      meta: preMeta,
+    });
+  }
+
   return prisma.$transaction(async (tx) => {
     const universe = await tx.universe.findUnique({
       where: { id: params.universeId },
@@ -612,8 +665,6 @@ export async function submitCinematicDecision(params: {
       summaryBn: string;
     } | null = null;
 
-    const matchedCatalogEvent = events.find((e) => e.code === params.sceneCode);
-
     if (!isCustom && matchedCatalogEvent && params.choiceId) {
       const pendingRecords: PendingEffectRecord[] = universe.pendingEffects.map((p) => ({
         id: p.id,
@@ -681,16 +732,13 @@ export async function submitCinematicDecision(params: {
         ? params.customDecisionText!.trim()
         : openingChoice?.labelBn || "নতুন পথে এগিয়ে যাওয়া";
 
-      const consequence = await generateContextualConsequence({
-        characterName: universe.character.name,
-        age: universe.currentAge,
-        nextAge,
-        location: universe.currentLocation,
-        decisionText: choiceLabelEn,
-        normalizedMeaningEn: customParsed?.normalizedMeaningEn || choiceLabelEn,
-        normalizedMeaningBn: customParsed?.normalizedMeaningBn || choiceLabelBn,
-        meta,
-      });
+      const consequence = precomputedConsequence ?? {
+        consequenceEn: `Over the next ${yearGap} ${yearGap === 1 ? "year" : "years"}, choosing "${choiceLabelEn}" reshaped ${universe.character.name}'s path with quiet growth and real trade-offs.`,
+        consequenceBn: `পরের ${yearGap} বছরে "${choiceLabelBn}" সিদ্ধান্তটি ${universe.character.name}-এর গল্পে নতুন মোড় এনে দিল।`,
+        consequenceBanglish: `Porer ${yearGap} bochore "${choiceLabelEn}" shiddhanto-ta ${universe.character.name}-er golpo bodle dilo.`,
+        newFact: `Age ${universe.currentAge}: ${choiceLabelEn}`,
+        usedAi: false,
+      };
 
       outcomeEn = consequence.consequenceEn;
       outcomeBn = consequence.consequenceBn;

@@ -705,6 +705,7 @@ export async function branchUniverseFromNode(
       where: { id: sourceUniverseId },
       include: {
         character: true,
+        lifeState: true,
         timelineNodes: { orderBy: { sequenceIndex: "asc" } },
         relationships: true,
         milestones: true,
@@ -764,6 +765,13 @@ export async function branchUniverseFromNode(
       },
     });
 
+    const sourceCustom =
+      source.lifeState?.customAttributes &&
+      typeof source.lifeState.customAttributes === "object" &&
+      !Array.isArray(source.lifeState.customAttributes)
+        ? (source.lifeState.customAttributes as Record<string, unknown>)
+        : {};
+
     await tx.lifeState.create({
       data: {
         universeId: childUniverse.id,
@@ -775,6 +783,10 @@ export async function branchUniverseFromNode(
         flags: snapshot?.flags ?? {},
         completedEventIds: snapshot?.completedEventIds ?? [],
         chosenEventChoices: snapshot?.chosenEventChoices ?? {},
+        customAttributes: {
+          ...sourceCustom,
+          beatIndex: Math.max(0, branchNode.sequenceIndex),
+        } as Prisma.InputJsonValue,
       },
     });
 

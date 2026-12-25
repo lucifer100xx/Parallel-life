@@ -1,10 +1,13 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, MessageCircle, Sparkles, SkipForward } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, MessageCircle, RotateCcw, Sparkles, SkipForward } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { parseBanglishInput, extractAgeFromText, type StoryOutputLanguage } from "@/domain/nlu/banglish";
+
+const DRAFT_STORAGE_KEY = "parallellife_onboarding_draft_v2";
 
 type ModeType = "REWRITE_PAST" | "SIMULATE_FUTURE" | "NEW_LIFE";
 
@@ -122,6 +125,69 @@ function ConversationalOnboardingInner() {
   const [inferredTags, setInferredTags] = useState<string[]>([]);
   const [launching, setLaunching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  // Preserve onboarding draft automatically in sessionStorage so errors or reloads never lose answers
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (saved) {
+        const d = JSON.parse(saved) as Record<string, unknown>;
+        if (!urlMode && (d.mode === "REWRITE_PAST" || d.mode === "SIMULATE_FUTURE" || d.mode === "NEW_LIFE")) {
+          setMode(d.mode);
+        }
+        if (typeof d.nameInput === "string") setNameInput(d.nameInput);
+        if (typeof d.isAnonymous === "boolean") setIsAnonymous(d.isAnonymous);
+        if (typeof d.ageInput === "string") setAgeInput(d.ageInput);
+        if (typeof d.upbringingInput === "string") setUpbringingInput(d.upbringingInput);
+        if (typeof d.dreamInput === "string") setDreamInput(d.dreamInput);
+        if (typeof d.currentInput === "string") setCurrentInput(d.currentInput);
+        if (typeof d.alternateInput === "string") setAlternateInput(d.alternateInput);
+        if (d.storyOutputLanguage === "en" || d.storyOutputLanguage === "bn" || d.storyOutputLanguage === "banglish") {
+          setStoryOutputLanguage(d.storyOutputLanguage);
+        }
+      }
+    } catch {
+      // ignore corrupted draft
+    } finally {
+      setDraftRestored(true);
+    }
+  }, [urlMode]);
+
+  useEffect(() => {
+    if (!draftRestored || typeof window === "undefined") return;
+    try {
+      sessionStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          mode,
+          nameInput,
+          isAnonymous,
+          ageInput,
+          upbringingInput,
+          dreamInput,
+          currentInput,
+          alternateInput,
+          storyOutputLanguage,
+        })
+      );
+    } catch {
+      // storage quota full or disabled
+    }
+  }, [
+    ageInput,
+    alternateInput,
+    currentInput,
+    draftRestored,
+    dreamInput,
+    isAnonymous,
+    mode,
+    nameInput,
+    storyOutputLanguage,
+    upbringingInput,
+  ]);
 
   const currentQ = QUESTIONS[stepIdx];
 
@@ -198,6 +264,7 @@ function ConversationalOnboardingInner() {
   const handleLaunchStory = async () => {
     setLaunching(true);
     setError(null);
+    setErrorCode(null);
     try {
       const parsedAge = extractAgeFromText(ageInput) ?? 23;
       const currentYear = new Date().getFullYear();
@@ -222,6 +289,10 @@ function ConversationalOnboardingInner() {
         new Set([...inferredTags, ...dreamParsed.inferredTags, ...altParsed.inferredTags])
       );
 
+      const cleanDream = dreamParsed.normalizedMeaningEn
+        .replace(/^Childhood dream:\s*/i, "")
+        .slice(0, 280);
+
       const res = await fetch("/api/characters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -238,35 +309,49 @@ function ConversationalOnboardingInner() {
           financialResources: "moderate",
           familySupport: "warm",
           responsibilities: "balanced",
-          interests: allInterests.length > 0 ? allInterests : ["curiosity"],
-          dreams: [dreamParsed.normalizedMeaningEn],
+          interests: allInterests.length > 0 ? allInterests.slice(0, 12) : ["curiosity"],
+          dreams: [cleanDream],
           storyOutputLanguage,
-          upbringingText: upParsed.normalizedMeaningEn,
-          childhoodDream: dreamParsed.normalizedMeaningEn.replace(/^Childhood dream:\s*/i, ""),
-          currentActivity: currentInput.trim(),
-          alternateDesire: altParsed.normalizedMeaningEn,
-          inferredTags: allTags,
+          upbringingText: upParsed.normalizedMeaningEn.slice(0, 280),
+          childhoodDream: cleanDream,
+          currentActivity: currentInput.trim().slice(0, 280),
+          alternateDesire: altParsed.normalizedMeaningEn.slice(0, 380),
+          inferredTags: allTags.slice(0, 16),
           realLifeBaseline:
             mode === "REWRITE_PAST"
               ? {
-                  upbringingText: upParsed.normalizedMeaningEn,
-                  childhoodDream: dreamParsed.normalizedMeaningEn,
-                  currentActivity: currentInput.trim(),
-                  alternateDesire: altParsed.normalizedMeaningEn,
+                  upbringingText: upParsed.normalizedMeaningEn.slice(0, 280),
+                  childhoodDream: cleanDream,
+                  currentActivity: currentInput.trim().slice(0, 280),
+                  alternateDesire: altParsed.normalizedMeaningEn.slice(0, 380),
                 }
               : null,
         }),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        setError(json.error?.message || "Could not start your story.");
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        setErrorCode(json?.error?.code || `HTTP_${res.status}`);
+        setError(
+          json?.error?.message ||
+            (locale === "bn"
+              ? "দৃশ্য ১ শুরু করতে সমস্যা হয়েছে। আপনার সব তথ্য সংরক্ষিত আছে—অনুগ্রহ করে আবার চেষ্টা করুন।"
+              : "Could not start Scene 1 right now. Your onboarding answers are preserved—please click Retry.")
+        );
       } else {
+        if (typeof window !== "undefined") {
+          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+        }
         await refreshAuth();
         router.push(`/app/story/${json.data.universe.id}`);
       }
     } catch {
-      setError("Network error launching story.");
+      setErrorCode("NETWORK_ERROR");
+      setError(
+        locale === "bn"
+          ? "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। আপনার উত্তরগুলো সংরক্ষিত আছে—অনুগ্রহ করে আবার চেষ্টা করুন।"
+          : "Could not reach the ParallelLife server. Your answers are preserved—please click Retry once the server is running."
+      );
     } finally {
       setLaunching(false);
     }
@@ -345,8 +430,34 @@ function ConversationalOnboardingInner() {
         )}
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-300">
-            {error}
+          <div
+            className="mt-4 space-y-3 rounded-2xl border border-red-500/45 bg-red-500/10 px-4 py-3.5 text-xs text-red-200"
+            role="alert"
+            data-testid="onboarding-error-banner"
+          >
+            <p className="font-medium">{error}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={launching}
+                onClick={() => void handleLaunchStory()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-300/40 bg-red-500/20 px-4 py-1.5 font-semibold text-white hover:bg-red-500/30"
+                data-testid="retry-launch-btn"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{locale === "bn" ? "আবার চেষ্টা করুন" : "Retry Starting Scene 1"}</span>
+              </button>
+              {errorCode === "GUEST_LIMIT_REACHED" && (
+                <>
+                  <Link href="/register" className="rounded-full border border-amber-300/50 px-3.5 py-1.5 font-semibold text-amber-200">
+                    {locale === "bn" ? "ফ্রি অ্যাকাউন্ট খুলুন" : "Create Free Account"}
+                  </Link>
+                  <Link href="/app/universes" className="rounded-full border border-white/20 px-3.5 py-1.5 text-slate-200">
+                    {locale === "bn" ? "আমার যাত্রা দেখুন" : "Open My Journeys"}
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
         )}
 
@@ -455,7 +566,8 @@ function ConversationalOnboardingInner() {
                     <strong style={{ color: "var(--accent-gold)" }}>
                       {locale === "bn" ? "শৈশবের স্বপ্ন: " : "Childhood Dream: "}
                     </strong>
-                    {locale === "bn" ? liveDream.normalizedMeaningBn : liveDream.normalizedMeaningEn}
+                    {(locale === "bn" ? liveDream.normalizedMeaningBn : liveDream.normalizedMeaningEn)
+                      .replace(/^(Childhood dream:|শৈশবের স্বপ্ন:)\s*/i, "")}
                   </p>
                 )}
                 {alternateInput.trim() && (
