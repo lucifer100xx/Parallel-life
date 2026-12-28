@@ -65,7 +65,8 @@ export default function RootLayout({
             <MobileBottomNav />
           </div>
         </AppProvider>
-      </body>
+        <script defer src="https://stats.zerostudio.tech/tracker.js" data-site="parallellife"></script>
+    </body>
     </html>
   );
 }
